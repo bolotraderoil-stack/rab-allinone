@@ -16,7 +16,6 @@ if ($dimensions === '' && $materialsNote === '' && $userNotes === '' && empty($_
 }
 
 // 1. Proses upload gambar (opsional)
-$imagePath = null;
 $imageUrl = null;
 $imageMime = null;
 $imageBase64 = null;
@@ -44,15 +43,12 @@ if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['t
     if (!move_uploaded_file($file['tmp_name'], $dest)) {
         json_response(['error' => 'Tidak bisa menyimpan file gambar di server.'], 500);
     }
-    $imagePath = $dest;
     $imageUrl = UPLOAD_URL . '/' . $filename;
     $imageMime = $detectedMime;
     $imageBase64 = base64_encode(file_get_contents($dest));
 }
 
 // 2. Ambil referensi master material & upah dari MySQL
-$materials = [];
-$laborRates = [];
 try {
     $materials = db()->query('SELECT * FROM materials ORDER BY name ASC')->fetchAll();
     $laborRates = db()->query('SELECT * FROM labor_rates ORDER BY role_name ASC')->fetchAll();
@@ -68,7 +64,7 @@ $userPrompt = "Jenis pekerjaan pilihan user: {$workType}\n"
     . "Dimensi / ukuran: " . ($dimensions ?: '(tidak disebut, perkirakan dari gambar/standar)') . "\n"
     . "Material yang diminta: " . ($materialsNote ?: '(tentukan yang umum & ekonomis di Indonesia)') . "\n"
     . "Catatan tambahan: " . ($userNotes ?: '-') . "\n"
-    . "Buatkan rincian RAB material, consumables, komposisi tukang, durasi, dan penjelasan teknis dalam JSON sesuai format.";
+    . "Buatkan rincian RAB material, consumables, komposisi tukang, volume acuan (m'/m2/ls), durasi, dan penjelasan teknis dalam JSON sesuai format.";
 
 $isDemoMode = false;
 $aiData = null;
@@ -121,7 +117,6 @@ if (GEMINI_API_KEY !== '') {
     $decoded = json_decode($rawResp, true);
     $textOut = $decoded['candidates'][0]['content']['parts'][0]['text'] ?? '';
     $textOut = trim($textOut);
-    // Bersihkan jika ada markdown code fence tak sengaja
     $textOut = preg_replace('/^```json\s*|\s*```$/i', '', $textOut);
     $aiData = json_decode($textOut, true);
 
@@ -216,15 +211,22 @@ foreach (($aiData['components'] ?? []) as $c) {
 $laborPlan = [];
 $totalLabor = 0.0;
 $maxDays = 0.0;
+$allowedPricing = ['harian', 'm_lari', 'm2', 'm3', 'titik', 'ls'];
 
 foreach (($aiData['labor_plan'] ?? []) as $l) {
     $roleName = trim($l['role_name'] ?? 'Kenek / Pekerja');
     $matched = find_best_labor($roleName, $laborRates, $indexedLabor);
 
+    $pricingType = in_array($l['pricing_type'] ?? 'harian', $allowedPricing, true) ? $l['pricing_type'] : 'harian';
+    // Default ke harian supaya otomatis cocok dengan master tarif harian yang tersimpan
+    if ($matched && $matched['unit_type'] === 'harian') {
+        $pricingType = 'harian';
+    }
+    $volume = max(0.01, (float) ($l['volume'] ?? 1));
     $workerCount = max(1, (int) ($l['worker_count'] ?? 1));
     $days = max(0.5, (float) ($l['estimated_days'] ?? 1));
     $dailyRate = $matched ? (float) $matched['daily_rate'] : 0.0;
-    $subtotal = $workerCount * $days * $dailyRate;
+    $subtotal = ($pricingType === 'harian') ? ($workerCount * $days * $dailyRate) : ($volume * $dailyRate);
     $totalLabor += $subtotal;
     if ($days > $maxDays) {
         $maxDays = $days;
@@ -234,6 +236,8 @@ foreach (($aiData['labor_plan'] ?? []) as $l) {
         'labor_rate_id' => $matched['id'] ?? null,
         'matched' => $matched !== null,
         'role_name' => $matched['role_name'] ?? $roleName,
+        'pricing_type' => $pricingType,
+        'volume' => $volume,
         'worker_count' => $workerCount,
         'estimated_days' => $days,
         'daily_rate' => $dailyRate,
@@ -243,12 +247,16 @@ foreach (($aiData['labor_plan'] ?? []) as $l) {
 }
 
 $calendarDays = (float) ($aiData['total_calendar_days_estimate'] ?? $maxDays);
+$primaryVol = max(0.01, (float) ($aiData['primary_volume_suggestion'] ?? 1));
+$primaryUnit = trim($aiData['primary_unit_suggestion'] ?? "m'");
 
 json_response([
     'demo_mode' => $isDemoMode,
     'image_url' => $imageUrl,
     'work_type' => $aiData['work_type'] ?? $workType,
     'project_title_suggestion' => $aiData['project_title_suggestion'] ?? 'Estimasi Proyek Baru',
+    'primary_volume_suggestion' => $primaryVol,
+    'primary_unit_suggestion' => $primaryUnit,
     'dimensions_input' => $dimensions,
     'user_notes' => $userNotes,
     'components' => $components,
@@ -265,10 +273,36 @@ json_response([
 ]);
 
 function build_demo_estimation(string $workType, string $dimensions, string $materialsNote, string $userNotes): array {
+    if ($workType === 'pagar') {
+        return [
+            'work_type' => 'pagar',
+            'project_title_suggestion' => 'Demo: Pagar Besi Hollow (' . ($dimensions ?: '10 m\' x 1.5 m') . ')',
+            'primary_volume_suggestion' => 10,
+            'primary_unit_suggestion' => "m'",
+            'components' => [
+                ['section_name' => 'Fabrikasi & Rangka', 'item_name' => 'Besi Hollow Galvanis 4x4', 'spec' => '40x40x1.2mm panjang 6m', 'category' => 'besi_plat', 'raw_qty' => 30, 'usage_unit' => 'm', 'suggested_buy_unit' => 'batang', 'suggested_conversion_factor' => 6, 'suggested_waste_percent' => 8, 'ai_reason' => 'Frame keliling dan tiang pagar'],
+                ['section_name' => 'Fabrikasi & Rangka', 'item_name' => 'Besi Hollow Galvanis 2x4', 'spec' => '20x40x1.2mm panjang 6m', 'category' => 'besi_plat', 'raw_qty' => 48, 'usage_unit' => 'm', 'suggested_buy_unit' => 'batang', 'suggested_conversion_factor' => 6, 'suggested_waste_percent' => 8, 'ai_reason' => 'Kisi-kisi vertikal/horizontal pagar'],
+                ['section_name' => 'Finishing & Cat', 'item_name' => 'Cat Besi / Anti Karat 1L', 'spec' => '1 liter', 'category' => 'cat_finishing', 'raw_qty' => 4, 'usage_unit' => 'liter', 'suggested_buy_unit' => 'kaleng', 'suggested_conversion_factor' => 1, 'suggested_waste_percent' => 5, 'ai_reason' => 'Primer + top coat tahan cuaca'],
+                ['section_name' => 'Consumables & Bantu', 'item_name' => 'Kawat Las 2.6mm', 'spec' => 'pack 2kg', 'category' => 'consumables', 'raw_qty' => 2.5, 'usage_unit' => 'kg', 'suggested_buy_unit' => 'pack', 'suggested_conversion_factor' => 2, 'suggested_waste_percent' => 5, 'ai_reason' => 'Pengelasan rangka dan kisi'],
+                ['section_name' => 'Consumables & Bantu', 'item_name' => 'Mata Gerinda Potong 4 inch', 'spec' => 'pcs', 'category' => 'consumables', 'raw_qty' => 10, 'usage_unit' => 'bh', 'suggested_buy_unit' => 'bh', 'suggested_conversion_factor' => 1, 'suggested_waste_percent' => 5, 'ai_reason' => 'Pemotongan hollow'],
+            ],
+            'labor_plan' => [
+                ['role_name' => 'Tukang Las / Besi', 'pricing_type' => 'harian', 'volume' => 10, 'worker_count' => 1, 'estimated_days' => 4, 'task_scope' => 'Potong, las, dan pasang pagar 10 meter lari'],
+                ['role_name' => 'Tukang Cat', 'pricing_type' => 'harian', 'volume' => 10, 'worker_count' => 1, 'estimated_days' => 1.5, 'task_scope' => 'Dempul, epoxy, dan finishing cat besi'],
+            ],
+            'total_calendar_days_estimate' => 5,
+            'technical_explanation' => '[MODE DEMO - Isi GEMINI_API_KEY di config.php untuk analisis gambar sungguhan] Untuk pagar, patokan paling umum adalah harga per meter lari (m\'). Masukkan harga tawaran bengkel las luar di panel komparasi untuk membandingkan langsung dengan modal material + upah harian sendiri.',
+            'field_warnings' => ['Cek apakah perlu dynabolt/angkur ke tembok eksisting atau cor tiang baru.', 'Tentukan jarak antar kisi pagar agar tidak kurang hollow 2x4.'],
+            'missing_info_questions' => ['Apakah pagar model dorong (termasuk rel & roda) atau pagar tetap?'],
+        ];
+    }
+
     if (in_array($workType, ['partisi_plafon', 'renovasi', 'bongkaran'], true)) {
         return [
             'work_type' => $workType,
             'project_title_suggestion' => 'Demo: Sekat Partisi & Plafon (' . ($dimensions ?: '3x4 m') . ')',
+            'primary_volume_suggestion' => 24,
+            'primary_unit_suggestion' => 'm2',
             'components' => [
                 ['section_name' => 'Bongkaran & Buang Puing', 'item_name' => 'Karung Puing', 'spec' => '50kg', 'category' => 'alat_bongkar', 'raw_qty' => 25, 'usage_unit' => 'bh', 'suggested_buy_unit' => 'bh', 'suggested_conversion_factor' => 1, 'suggested_waste_percent' => 10, 'ai_reason' => 'Wadah sisa bongkaran dan potongan papan'],
                 ['section_name' => 'Bongkaran & Buang Puing', 'item_name' => 'Jasa Buang Puing', 'spec' => '1 rit pick up', 'category' => 'alat_bongkar', 'raw_qty' => 1, 'usage_unit' => 'rit', 'suggested_buy_unit' => 'rit', 'suggested_conversion_factor' => 1, 'suggested_waste_percent' => 0, 'ai_reason' => 'Angkut puing keluar lokasi'],
@@ -279,9 +313,9 @@ function build_demo_estimation(string $workType, string $dimensions, string $mat
                 ['section_name' => 'Finishing & Cat', 'item_name' => 'Cat Tembok Interior 5kg', 'spec' => 'galon 5kg', 'category' => 'cat_finishing', 'raw_qty' => 10, 'usage_unit' => 'kg', 'suggested_buy_unit' => 'galon', 'suggested_conversion_factor' => 5, 'suggested_waste_percent' => 5, 'ai_reason' => 'Pengecatan 2 lapis partisi dan plafon'],
             ],
             'labor_plan' => [
-                ['role_name' => 'Tenaga Bongkaran', 'worker_count' => 2, 'estimated_days' => 1, 'task_scope' => 'Bongkar area lama, rapikan puing ke karung'],
-                ['role_name' => 'Tukang Gypsum / Plafon', 'worker_count' => 1, 'estimated_days' => 3, 'task_scope' => 'Pasang rangka hollow, papan gypsum, compound sambungan'],
-                ['role_name' => 'Tukang Cat', 'worker_count' => 1, 'estimated_days' => 1.5, 'task_scope' => 'Amplas sambungan, cat dasar, dan cat akhir'],
+                ['role_name' => 'Tenaga Bongkaran', 'pricing_type' => 'harian', 'volume' => 1, 'worker_count' => 2, 'estimated_days' => 1, 'task_scope' => 'Bongkar area lama, rapikan puing ke karung'],
+                ['role_name' => 'Tukang Gypsum / Plafon', 'pricing_type' => 'harian', 'volume' => 24, 'worker_count' => 1, 'estimated_days' => 3, 'task_scope' => 'Pasang rangka hollow, papan gypsum, compound sambungan'],
+                ['role_name' => 'Tukang Cat', 'pricing_type' => 'harian', 'volume' => 24, 'worker_count' => 1, 'estimated_days' => 1.5, 'task_scope' => 'Amplas sambungan, cat dasar, dan cat akhir'],
             ],
             'total_calendar_days_estimate' => 5,
             'technical_explanation' => '[MODE DEMO - Isi GEMINI_API_KEY di config.php untuk analisis gambar sungguhan] Pekerjaan dimulai dengan bongkaran 1 hari agar area bersih. Setelah itu rangka hollow dipasang lalu ditutup gypsum dan di-compound sebelum pengecatan.',
@@ -293,6 +327,8 @@ function build_demo_estimation(string $workType, string $dimensions, string $mat
     return [
         'work_type' => $workType ?: 'fabrikasi',
         'project_title_suggestion' => 'Demo: Fabrikasi Meja Kerja (' . ($dimensions ?: '160x70x75 cm') . ')',
+        'primary_volume_suggestion' => 1.6,
+        'primary_unit_suggestion' => "m'",
         'components' => [
             ['section_name' => 'Fabrikasi & Rangka', 'item_name' => 'Besi Hollow Galvanis 4x4', 'spec' => '40x40x1.2mm panjang 6m', 'category' => 'besi_plat', 'raw_qty' => 11.2, 'usage_unit' => 'm', 'suggested_buy_unit' => 'batang', 'suggested_conversion_factor' => 6, 'suggested_waste_percent' => 8, 'ai_reason' => 'Kaki utama (4×0.75m) dan rangka atas keliling + palang tengah'],
             ['section_name' => 'Fabrikasi & Rangka', 'item_name' => 'Besi Hollow Galvanis 2x4', 'spec' => '20x40x1.2mm panjang 6m', 'category' => 'besi_plat', 'raw_qty' => 4.2, 'usage_unit' => 'm', 'suggested_buy_unit' => 'batang', 'suggested_conversion_factor' => 6, 'suggested_waste_percent' => 8, 'ai_reason' => 'Palang penahan bawah dan pengaku agar tidak goyang'],
@@ -303,9 +339,9 @@ function build_demo_estimation(string $workType, string $dimensions, string $mat
             ['section_name' => 'Consumables & Bantu', 'item_name' => 'Mata Gerinda Potong 4 inch', 'spec' => 'pcs', 'category' => 'consumables', 'raw_qty' => 4, 'usage_unit' => 'bh', 'suggested_buy_unit' => 'bh', 'suggested_conversion_factor' => 1, 'suggested_waste_percent' => 5, 'ai_reason' => 'Potong hollow sesuai ukuran'],
         ],
         'labor_plan' => [
-            ['role_name' => 'Tukang Las / Besi', 'worker_count' => 1, 'estimated_days' => 1.5, 'task_scope' => 'Potong, las rangka hollow, gerinda rapi'],
-            ['role_name' => 'Tukang Kayu / Finishing', 'worker_count' => 1, 'estimated_days' => 1, 'task_scope' => 'Potong multiplek, tempel HPL, pasang top ke rangka'],
-            ['role_name' => 'Tukang Cat', 'worker_count' => 1, 'estimated_days' => 0.5, 'task_scope' => 'Epoxy/cat rangka besi dan finishing'],
+            ['role_name' => 'Tukang Las / Besi', 'pricing_type' => 'harian', 'volume' => 1.6, 'worker_count' => 1, 'estimated_days' => 1.5, 'task_scope' => 'Potong, las rangka hollow, gerinda rapi'],
+            ['role_name' => 'Tukang Kayu / Finishing', 'pricing_type' => 'harian', 'volume' => 1.6, 'worker_count' => 1, 'estimated_days' => 1, 'task_scope' => 'Potong multiplek, tempel HPL, pasang top ke rangka'],
+            ['role_name' => 'Tukang Cat', 'pricing_type' => 'harian', 'volume' => 1.6, 'worker_count' => 1, 'estimated_days' => 0.5, 'task_scope' => 'Epoxy/cat rangka besi dan finishing'],
         ],
         'total_calendar_days_estimate' => 2.5,
         'technical_explanation' => '[MODE DEMO - Isi GEMINI_API_KEY di config.php untuk analisis gambar sungguhan] Rangka hollow 4x4 dipakai untuk menahan beban utama meja, dengan palang tengah agar multiplek 18 mm tidak melendut pada bentang 160 cm. Pengerjaan kayu bisa paralel saat rangka sedang di-cat.',

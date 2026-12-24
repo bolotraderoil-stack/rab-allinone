@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS projects (
   ai_warnings TEXT,
   estimated_days DECIMAL(5,1) DEFAULT 0.0,
   overhead_percent DECIMAL(5,2) DEFAULT 0.00,
+  primary_volume DECIMAL(12,2) DEFAULT NULL,
+  primary_unit VARCHAR(20) DEFAULT 'm''',
+  contractor_rate DECIMAL(14,2) DEFAULT NULL,
+  labor_pricing_mode ENUM('harian','borongan_tenaga','borongan_plus') DEFAULT 'harian',
   status ENUM('draft','disetujui','berjalan','selesai') DEFAULT 'draft',
   locked_at DATETIME DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -77,6 +81,8 @@ CREATE TABLE IF NOT EXISTS project_labor (
   project_id INT NOT NULL,
   labor_rate_id INT DEFAULT NULL,
   role_name VARCHAR(80) NOT NULL,
+  pricing_type ENUM('harian','m_lari','m2','m3','titik','ls') DEFAULT 'harian',
+  volume DECIMAL(12,2) DEFAULT 1.00,
   worker_count INT NOT NULL DEFAULT 1,
   estimated_days DECIMAL(5,1) NOT NULL DEFAULT 1.0,
   daily_rate DECIMAL(12,2) NOT NULL DEFAULT 0.00,
@@ -87,7 +93,6 @@ CREATE TABLE IF NOT EXISTS project_labor (
   FOREIGN KEY (labor_rate_id) REFERENCES labor_rates(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- Seed Master Tarif Tenaga Kerja (contoh tarif awal, silakan sesuaikan dengan area Anda)
 INSERT IGNORE INTO labor_rates (role_name, daily_rate, unit_type, notes) VALUES
 ('Tukang Batu', 150000, 'harian', 'Pasangan, plester, aci, keramik'),
 ('Kenek / Pekerja', 110000, 'harian', 'Bantu aduk, angkut material, bongkaran'),
@@ -99,7 +104,6 @@ INSERT IGNORE INTO labor_rates (role_name, daily_rate, unit_type, notes) VALUES
 ('Tukang Cat', 145000, 'harian', 'Cat tembok, cat besi, dempul'),
 ('Tenaga Bongkaran', 125000, 'harian', 'Bongkar dinding/plafon & karung puing');
 
--- Seed Master Material Umum (contoh harga awal, ubah di menu Master Harga)
 INSERT IGNORE INTO materials (code, name, category, spec, usage_unit, buy_unit, conversion_factor, waste_percent, unit_price, supplier_note) VALUES
 ('BSI-H4040', 'Besi Hollow Galvanis 4x4', 'besi_plat', '40x40x1.2mm panjang 6m', 'm', 'batang', 6.000, 8.00, 145000, 'Toko besi lokal'),
 ('BSI-H2040', 'Besi Hollow Galvanis 2x4', 'besi_plat', '20x40x1.2mm panjang 6m', 'm', 'batang', 6.000, 8.00, 95000, 'Toko besi lokal'),

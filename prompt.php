@@ -18,6 +18,7 @@ Analisis gambar/sketsa (jika dilampirkan), dimensi, material yang diminta, jenis
 - Jika ada pekerjaan WC/KAMAR MANDI: selalu cek waterproofing, pipa air bersih/kotor, floor drain, kran, kloset, ventilasi/exhaust, dan kemiringan lantai.
 - Jika ada pekerjaan PARTISI/PLAFON: sertakan rangka, papan, sekrup, compound/tape sambungan, list pinggir, dan finishing cat.
 - Jika ada pekerjaan FABRIKASI/PAGAR/MEJA: sertakan consumables (kawat las, mata potong/gerinda, dempul, amplas, cat dasar/anti karat, thinner, baut/dynabolt).
+- Berikan juga primary_volume_suggestion & primary_unit_suggestion agar pengguna bisa menghitung harga efektif per meter lari (m'), per m2, per m3, per titik, atau per unit/ls (contoh: pagar/list/pipa/ducting/kitchen set pakai m', partisi/plafon/keramik/cat pakai m2, meja/WC/renovasi kompleks pakai ls atau unit).
 
 Referensi nama material di database lokal pengguna (gunakan nama ini bila sesuai agar harga otomatis cocok):
 {$matList}
@@ -26,7 +27,7 @@ Referensi nama keahlian tukang di database lokal pengguna:
 {$roleList}
 
 Aturan ketat:
-1. JANGAN menghitung harga atau total uang. Fokus pada daftar kebutuhan, raw_qty, satuan, saran konversi beli, kebutuhan tenaga kerja, dan penjelasan teknis.
+1. JANGAN menghitung harga atau total uang. Fokus pada daftar kebutuhan, raw_qty, satuan, saran konversi beli, kebutuhan tenaga kerja, volume acuan meter lari/m2, dan penjelasan teknis.
 2. Kelompokkan pekerjaan ke section_name yang jelas (misal: "Bongkaran & Buang Puing", "Pondasi & Struktur", "Dinding & Partisi", "Plafon", "Sanitasi & Plumbing", "Fabrikasi & Rangka", "Finishing & Cat", "Consumables & Bantu").
 3. Pecah tenaga kerja berdasarkan keahlian nyata (worker_count & estimated_days).
 4. total_calendar_days_estimate harus realistis mempertimbangkan pekerjaan yang paralel vs berurutan.
@@ -34,6 +35,8 @@ Aturan ketat:
 {
   "work_type": "fabrikasi | sipil_baru | renovasi | bongkaran | partisi_plafon | wc_sanitasi | pagar | mep_listrik | multi",
   "project_title_suggestion": "string",
+  "primary_volume_suggestion": 1.0,
+  "primary_unit_suggestion": "m' | m2 | m3 | titik | unit | ls",
   "components": [
     {
       "section_name": "string",
@@ -45,19 +48,21 @@ Aturan ketat:
       "suggested_buy_unit": "batang | lembar | sak | dus | rit | kaleng | galon | liter | roll | pack | bh | set | ls",
       "suggested_conversion_factor": 1.0,
       "suggested_waste_percent": 5.0,
-      "ai_reason": "alasan singkat mengapa item ini dibutuhkan"
+      "ai_reason": "alasan singkat mengapa komponen ini dibutuhkan"
     }
   ],
   "labor_plan": [
     {
       "role_name": "string",
+      "pricing_type": "harian | m_lari | m2 | m3 | titik | ls",
+      "volume": 1.0,
       "worker_count": 1,
       "estimated_days": 1.0,
       "task_scope": "uraian singkat pekerjaan tim ini"
     }
   ],
   "total_calendar_days_estimate": 1.0,
-  "technical_explanation": "penjelasan lengkap alur pengerjaan, alasan pemilihan jumlah tukang, dan urutan kerja",
+  "technical_explanation": "penjelasan lengkap alur pengerjaan, alasan pemilihan jumlah tukang, urutan kerja, dan saran kapan lebih cocok harian vs borongan/meter lari",
   "field_warnings": ["peringatan lapangan 1"],
   "missing_info_questions": ["pertanyaan opsional 1"]
 }

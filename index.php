@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RAB Teknik All-in-One — AI Estimator & Daftar Belanja</title>
+  <title>RAB Teknik All-in-One — AI Estimator, Borongan &amp; Daftar Belanja</title>
   <style>
     :root {
       --bg: #f4f6f8;
@@ -17,6 +17,8 @@
       --warn-bg: #fff8e6;
       --warn-border: #f0c36d;
       --warn-text: #855a07;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
       --danger: #b91c1c;
       --radius: 10px;
     }
@@ -60,7 +62,7 @@
       color: #fff;
       border-color: var(--accent);
     }
-    main { max-width: 1180px; margin: 18px auto 40px; padding: 0 14px; }
+    main { max-width: 1220px; margin: 18px auto 40px; padding: 0 14px; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     .card {
@@ -114,7 +116,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .kpi {
       background: var(--accent-soft);
@@ -124,6 +126,31 @@
     }
     .kpi span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
     .kpi strong { font-size: 17px; color: var(--accent-dark); }
+    .compare-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+    .compare-result {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      background: #fff;
+      border: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
     .alert-warn {
       background: var(--warn-bg);
       border: 1px solid var(--warn-border);
@@ -142,7 +169,7 @@
       vertical-align: top;
     }
     th { background: #f1f5f9; font-size: 12px; color: #334155; white-space: nowrap; }
-    td input[type="number"], td input[type="text"] { padding: 5px 6px; font-size: 12px; }
+    td input[type="number"], td input[type="text"], td select { padding: 5px 6px; font-size: 12px; }
     tr.unmatched td { background: #fffdf0; }
     .badge {
       display: inline-block;
@@ -151,8 +178,9 @@
       font-size: 11px;
       font-weight: 600;
     }
-    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
     .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-danger { background: #fee2e2; color: var(--danger); }
     .badge-info { background: #e0f2fe; color: #075985; }
     .right { text-align: right; white-space: nowrap; }
     .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -171,7 +199,7 @@
 <header>
   <div>
     <h1>RAB Teknik All-in-One</h1>
-    <small>Sipil • Renovasi • Bongkaran • Partisi/Plafon • WC • Pagar • Fabrikasi</small>
+    <small>Sipil • Renovasi • Bongkaran • Partisi/Plafon • WC • Pagar • Borongan &amp; m'</small>
   </div>
   <nav>
     <button class="active" data-tab="estimator">Estimator AI</button>
@@ -201,23 +229,23 @@
             <select name="work_type" id="workType">
               <option value="multi">Otomatis / Multi-Disiplin</option>
               <option value="fabrikasi">Fabrikasi / Meja / Rangka Besi</option>
+              <option value="pagar">Pagar / Kanopi / Gerbang (Meter Lari)</option>
               <option value="partisi_plafon">Kamar Partisi &amp; Plafon</option>
               <option value="renovasi">Renovasi Bangunan / Ruangan</option>
               <option value="bongkaran">Bongkar-Bongkar &amp; Buang Puing</option>
               <option value="wc_sanitasi">Bikin / Renovasi WC &amp; Kamar Mandi</option>
-              <option value="pagar">Pagar / Kanopi / Gerbang</option>
               <option value="sipil_baru">Bangunan / Struktur Sipil Baru</option>
               <option value="mep_listrik">MEP / Listrik / Pipa</option>
             </select>
 
             <label style="margin-top:10px;">Ukuran / Dimensi Utama</label>
-            <input type="text" name="dimensions" id="dimensions" placeholder="Contoh: Meja 160x70x75 cm atau Kamar 3x4 m tinggi 3 m">
+            <input type="text" name="dimensions" id="dimensions" placeholder="Contoh: Pagar 10 m' x 1.5 m, atau Kamar 3x4 m tinggi 3 m">
           </div>
           <div>
             <label>Material yang Diinginkan</label>
             <textarea name="materials_note" id="materialsNote" placeholder="Contoh: Hollow 4x4 galvanis + multiplek 18mm HPL, atau Partisi gypsum rangka hollow galvalum"></textarea>
             <label style="margin-top:8px;">Catatan Tambahan Lapangan</label>
-            <input type="text" name="notes" id="notes" placeholder="Contoh: Ada bongkaran dinding lama, akses buang puing sempit">
+            <input type="text" name="notes" id="notes" placeholder="Contoh: Ada bongkaran dinding lama, bandingkan harian vs borongan">
           </div>
         </div>
         <div style="margin-top:14px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
@@ -238,11 +266,11 @@
             <label>Judul Proyek</label>
             <input type="text" id="resTitle" style="font-weight:700; font-size:15px;">
           </div>
-          <div style="width:140px;">
+          <div style="width:130px;">
             <label>Est. Hari Kalender</label>
             <input type="number" step="0.5" min="0.5" id="resCalendarDays">
           </div>
-          <div style="width:130px;">
+          <div style="width:120px;">
             <label>Overhead (%)</label>
             <input type="number" step="0.5" min="0" value="0" id="resOverhead">
           </div>
@@ -250,9 +278,44 @@
 
         <div class="summary-strip">
           <div class="kpi"><span>Total Material</span><strong id="kpiMaterial">Rp 0</strong></div>
-          <div class="kpi"><span>Total Upah Tukang</span><strong id="kpiLabor">Rp 0</strong></div>
+          <div class="kpi"><span>Total Upah / Borongan</span><strong id="kpiLabor">Rp 0</strong></div>
           <div class="kpi"><span>Overhead / Cadangan</span><strong id="kpiOverhead">Rp 0</strong></div>
           <div class="kpi"><span>Estimasi Grand Total</span><strong id="kpiGrand">Rp 0</strong></div>
+        </div>
+
+        <!-- PANEL KOMPARASI METER LARI & BORONGAN TERIMA BERES -->
+        <div class="compare-box">
+          <h3 style="margin-bottom:8px;">Bandingkan Harga per Meter Lari (m') / m² vs Tawaran Borongan</h3>
+          <div class="compare-grid">
+            <div>
+              <label>Volume Acuan</label>
+              <input type="number" step="0.1" min="0.01" id="cmpVolume" value="1">
+            </div>
+            <div>
+              <label>Satuan</label>
+              <select id="cmpUnit">
+                <option value="m'">m' (meter lari)</option>
+                <option value="m2">m² (luas)</option>
+                <option value="m3">m³ (volume)</option>
+                <option value="titik">titik</option>
+                <option value="unit">unit</option>
+                <option value="ls">ls (lump sum)</option>
+              </select>
+            </div>
+            <div>
+              <label>Skema Proyek</label>
+              <select id="cmpMode">
+                <option value="harian">Kerja Sendiri (Harian)</option>
+                <option value="borongan_tenaga">Borongan Tenaga</option>
+                <option value="borongan_plus">Borongan Plus (Terima Beres)</option>
+              </select>
+            </div>
+            <div>
+              <label>Tawaran Pemborong / Satuan (Rp)</label>
+              <input type="number" step="1000" min="0" id="cmpContractorRate" placeholder="Opsional, mis. 850000">
+            </div>
+          </div>
+          <div class="compare-result" id="cmpOutput"></div>
         </div>
 
         <div id="aiExplanationBox" style="background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px;">
@@ -289,18 +352,19 @@
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin:16px 0 6px; flex-wrap:wrap; gap:8px;">
-          <h3>Komposisi Tukang &amp; Estimasi Upah (Editable)</h3>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="addBlankLabor()">+ Tambah Keahlian Tukang</button>
+          <h3>Tenaga Kerja / Borongan (Bisa Campur Harian &amp; Meter Lari / m²)</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addBlankLabor()">+ Tambah Baris Upah / Borongan</button>
         </div>
         <div class="table-wrap">
           <table id="laborTable">
             <thead>
               <tr>
-                <th>Keahlian</th>
+                <th>Keahlian / Paket</th>
+                <th>Mode Hitung</th>
                 <th>Tugas Spesifik</th>
-                <th>Jml Orang</th>
-                <th>Est. Hari</th>
-                <th>Tarif / Hari (Rp)</th>
+                <th>Org / Vol</th>
+                <th>Hari (Harian)</th>
+                <th>Tarif Satuan (Rp)</th>
                 <th class="right">Subtotal Upah</th>
                 <th></th>
               </tr>
@@ -330,9 +394,8 @@
             <tr>
               <th>Judul Proyek</th>
               <th>Jenis</th>
-              <th>Est. Hari</th>
-              <th class="right">RAB Material</th>
-              <th class="right">RAB Upah</th>
+              <th>Volume</th>
+              <th class="right">Modal / Satuan</th>
               <th class="right">Grand Total</th>
               <th>Belanja</th>
               <th>Aksi</th>
@@ -376,14 +439,15 @@
         </table>
       </div>
 
-      <h3 style="margin-top:16px;">Upah Tukang &amp; Realisasi</h3>
+      <h3 style="margin-top:16px;">Upah Tukang / Borongan &amp; Realisasi</h3>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Keahlian</th>
+              <th>Keahlian / Paket</th>
+              <th>Mode</th>
               <th>Tugas</th>
-              <th>Orang × Hari</th>
+              <th>Perhitungan</th>
               <th class="right">Est. Upah</th>
               <th>Biaya Aktual (Rp)</th>
             </tr>
@@ -457,9 +521,9 @@
       <h2>Tambah / Edit Tarif Tukang</h2>
       <form id="laborForm" class="grid">
         <input type="hidden" id="labId">
-        <div><label>Nama Keahlian</label><input type="text" id="labRole" required placeholder="Tukang Batu"></div>
-        <div><label>Tarif Harian (Rp)</label><input type="number" step="1000" id="labRate" required></div>
-        <div><label>Catatan</label><input type="text" id="labNotes" placeholder="Pasangan, plester, aci"></div>
+        <div><label>Nama Keahlian / Paket</label><input type="text" id="labRole" required placeholder="Tukang Batu"></div>
+        <div><label>Tarif Satuan (Rp)</label><input type="number" step="1000" id="labRate" required></div>
+        <div><label>Catatan</label><input type="text" id="labNotes" placeholder="Harian / per m' / per m2"></div>
         <div style="display:flex; align-items:flex-end; gap:6px;">
           <button type="submit" class="btn btn-primary">Simpan Tarif</button>
           <button type="button" class="btn btn-secondary" onclick="resetLabForm()">Reset</button>
@@ -473,8 +537,8 @@
         <table>
           <thead>
             <tr>
-              <th>Keahlian</th>
-              <th class="right">Tarif / Hari</th>
+              <th>Keahlian / Paket</th>
+              <th class="right">Tarif</th>
               <th>Catatan</th>
               <th>Aksi</th>
             </tr>
@@ -489,6 +553,14 @@
 <script>
 const rp = n => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const pricingLabels = {
+  harian: 'Harian',
+  m_lari: "m' (meter lari)",
+  m2: 'm²',
+  m3: 'm³',
+  titik: 'Titik',
+  ls: 'LS (borongan)'
+};
 
 let currentDraft = {
   image_url: '',
@@ -558,6 +630,8 @@ function renderDraft() {
   document.getElementById('demoBanner').classList.toggle('hidden', !currentDraft.demo_mode);
   document.getElementById('resTitle').value = currentDraft.project_title_suggestion || 'Proyek Baru';
   document.getElementById('resCalendarDays').value = currentDraft.total_calendar_days_estimate || 1;
+  document.getElementById('cmpVolume').value = currentDraft.primary_volume_suggestion || 1;
+  document.getElementById('cmpUnit').value = currentDraft.primary_unit_suggestion || "m'";
   document.getElementById('resExplanation').textContent = currentDraft.technical_explanation || '-';
 
   const warns = currentDraft.field_warnings || [];
@@ -637,17 +711,43 @@ function removeItem(i) {
   recalcTotals();
 }
 
+function calcLaborSubtotal(l) {
+  const rate = Number(l.daily_rate || 0);
+  if ((l.pricing_type || 'harian') === 'harian') {
+    return Number(l.worker_count || 0) * Number(l.estimated_days || 0) * rate;
+  }
+  return Number(l.volume || 0) * rate;
+}
+
 function renderLaborTable() {
   const tbody = document.getElementById('laborBody');
   tbody.innerHTML = '';
   currentDraft.labor_plan.forEach((l, i) => {
-    l.subtotal = Number(l.worker_count || 1) * Number(l.estimated_days || 1) * Number(l.daily_rate || 0);
+    l.pricing_type = l.pricing_type || 'harian';
+    l.volume = l.volume || 1;
+    l.subtotal = calcLaborSubtotal(l);
+    const isHarian = l.pricing_type === 'harian';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><input type="text" value="${esc(l.role_name)}" style="width:150px; font-weight:600" onchange="currentDraft.labor_plan[${i}].role_name=this.value"></td>
-      <td><input type="text" value="${esc(l.task_scope)}" style="width:220px" onchange="currentDraft.labor_plan[${i}].task_scope=this.value"></td>
-      <td><input type="number" min="1" step="1" value="${l.worker_count}" style="width:65px" oninput="updateLabor(${i},'worker_count',this.value)"></td>
-      <td><input type="number" min="0.5" step="0.5" value="${l.estimated_days}" style="width:65px" oninput="updateLabor(${i},'estimated_days',this.value)"></td>
+      <td><input type="text" value="${esc(l.role_name)}" style="width:145px; font-weight:600" onchange="currentDraft.labor_plan[${i}].role_name=this.value"></td>
+      <td>
+        <select style="width:118px" onchange="changeLaborType(${i}, this.value)">
+          ${Object.entries(pricingLabels).map(([k,lbl]) => `<option value="${k}" ${l.pricing_type===k?'selected':''}>${lbl}</option>`).join('')}
+        </select>
+      </td>
+      <td><input type="text" value="${esc(l.task_scope)}" style="width:190px" onchange="currentDraft.labor_plan[${i}].task_scope=this.value"></td>
+      <td>
+        ${isHarian
+          ? `<input type="number" min="1" step="1" value="${l.worker_count}" style="width:68px" title="Jumlah Orang" oninput="updateLabor(${i},'worker_count',this.value)">`
+          : `<input type="number" min="0.1" step="0.1" value="${l.volume}" style="width:68px" title="Volume (${esc(l.pricing_type)})" oninput="updateLabor(${i},'volume',this.value)">`
+        }
+      </td>
+      <td>
+        ${isHarian
+          ? `<input type="number" min="0.5" step="0.5" value="${l.estimated_days}" style="width:68px" oninput="updateLabor(${i},'estimated_days',this.value)">`
+          : `<span class="muted">—</span>`
+        }
+      </td>
       <td><input type="number" step="1000" value="${l.daily_rate}" style="width:105px" oninput="updateLabor(${i},'daily_rate',this.value)"></td>
       <td class="right"><strong id="subLab-${i}">${rp(l.subtotal)}</strong></td>
       <td><button type="button" class="btn btn-danger btn-sm" onclick="removeLabor(${i})">×</button></td>
@@ -656,18 +756,29 @@ function renderLaborTable() {
   });
 }
 
+function changeLaborType(i, newType) {
+  const l = currentDraft.labor_plan[i];
+  l.pricing_type = newType;
+  if (newType !== 'harian' && (!l.volume || l.volume <= 1)) {
+    l.volume = Number(document.getElementById('cmpVolume').value || 1);
+  }
+  renderLaborTable();
+  recalcTotals();
+}
+
 function updateLabor(i, field, val) {
   const l = currentDraft.labor_plan[i];
   l[field] = Number(val || 0);
-  l.subtotal = Number(l.worker_count || 0) * Number(l.estimated_days || 0) * Number(l.daily_rate || 0);
+  l.subtotal = calcLaborSubtotal(l);
   document.getElementById('subLab-' + i).textContent = rp(l.subtotal);
   recalcTotals();
 }
 
 function addBlankLabor() {
   currentDraft.labor_plan.push({
-    labor_rate_id: null, role_name: 'Kenek / Pekerja', worker_count: 1,
-    estimated_days: 1, daily_rate: 110000, subtotal: 110000, task_scope: ''
+    labor_rate_id: null, role_name: 'Borongan Tenaga', pricing_type: 'm_lari',
+    volume: Number(document.getElementById('cmpVolume').value || 1),
+    worker_count: 1, estimated_days: 1, daily_rate: 150000, subtotal: 0, task_scope: ''
   });
   renderLaborTable();
   recalcTotals();
@@ -679,20 +790,52 @@ function removeLabor(i) {
   recalcTotals();
 }
 
-document.getElementById('resOverhead').addEventListener('input', recalcTotals);
+['resOverhead', 'cmpVolume', 'cmpUnit', 'cmpMode', 'cmpContractorRate'].forEach(id => {
+  document.getElementById(id).addEventListener('input', recalcTotals);
+  document.getElementById(id).addEventListener('change', recalcTotals);
+});
 
 function recalcTotals() {
   const mat = currentDraft.components.reduce((s, c) => s + Number(c.subtotal || 0), 0);
   const lab = currentDraft.labor_plan.reduce((s, l) => s + Number(l.subtotal || 0), 0);
   const ovPct = Number(document.getElementById('resOverhead').value || 0);
   const ov = (mat + lab) * (ovPct / 100);
+  const grand = mat + lab + ov;
+
   document.getElementById('kpiMaterial').textContent = rp(mat);
   document.getElementById('kpiLabor').textContent = rp(lab);
   document.getElementById('kpiOverhead').textContent = rp(ov);
-  document.getElementById('kpiGrand').textContent = rp(mat + lab + ov);
+  document.getElementById('kpiGrand').textContent = rp(grand);
+
+  const vol = Math.max(0.01, Number(document.getElementById('cmpVolume').value || 1));
+  const unit = document.getElementById('cmpUnit').value || "m'";
+  const cRate = Number(document.getElementById('cmpContractorRate').value || 0);
+  const perUnitGrand = grand / vol;
+  const perUnitMat = mat / vol;
+  const perUnitLab = lab / vol;
+
+  let html = `
+    <span><strong>Modal Material/${esc(unit)}:</strong> ${rp(perUnitMat)}</span>
+    <span><strong>Upah/${esc(unit)}:</strong> ${rp(perUnitLab)}</span>
+    <span><strong>Total Sendiri/${esc(unit)}:</strong> <strong>${rp(perUnitGrand)}</strong></span>
+  `;
+  if (cRate > 0) {
+    const cTotal = cRate * vol;
+    const diff = cTotal - grand;
+    const pct = grand > 0 ? (Math.abs(diff) / grand * 100).toFixed(1) : '0';
+    if (diff > 0) {
+      html += `<span class="badge badge-ok">Kerja sendiri lebih hemat ${rp(diff)} (${pct}%) dibanding tawaran ${rp(cTotal)}</span>`;
+    } else if (diff < 0) {
+      html += `<span class="badge badge-danger">Borongan luar lebih hemat ${rp(Math.abs(diff))} (${pct}%) — tawaran ${rp(cTotal)}</span>`;
+    } else {
+      html += `<span class="badge badge-info">Sama persis (${rp(cTotal)})</span>`;
+    }
+  }
+  document.getElementById('cmpOutput').innerHTML = html;
 }
 
 async function saveProject() {
+  const cRateRaw = document.getElementById('cmpContractorRate').value;
   const payload = {
     action: 'save',
     title: document.getElementById('resTitle').value || 'Proyek Baru',
@@ -703,6 +846,10 @@ async function saveProject() {
     field_warnings: currentDraft.field_warnings,
     estimated_days: Number(document.getElementById('resCalendarDays').value || 0),
     overhead_percent: Number(document.getElementById('resOverhead').value || 0),
+    primary_volume: Number(document.getElementById('cmpVolume').value || 1),
+    primary_unit: document.getElementById('cmpUnit').value || "m'",
+    labor_pricing_mode: document.getElementById('cmpMode').value || 'harian',
+    contractor_rate: cRateRaw === '' ? null : Number(cRateRaw),
     image_url: currentDraft.image_url || '',
     components: currentDraft.components,
     labor_plan: currentDraft.labor_plan
@@ -729,13 +876,15 @@ async function loadProjects() {
   tbody.innerHTML = '';
   (data.projects || []).forEach(p => {
     const grand = (Number(p.material_total) + Number(p.labor_total)) * (1 + Number(p.overhead_percent || 0) / 100);
+    const vol = Number(p.primary_volume || 0);
+    const unit = p.primary_unit || "m'";
+    const perUnit = vol > 0 ? `${rp(grand / vol)}/${esc(unit)}` : '—';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${esc(p.title)}</strong><div class="muted">${esc(p.dimensions_input || '')}</div></td>
       <td><span class="badge badge-info">${esc(p.work_type)}</span></td>
-      <td>${p.estimated_days} hari</td>
-      <td class="right">${rp(p.material_total)}</td>
-      <td class="right">${rp(p.labor_total)}</td>
+      <td>${vol > 0 ? `${vol} ${esc(unit)}` : '—'}</td>
+      <td class="right">${perUnit}</td>
       <td class="right"><strong>${rp(grand)}</strong></td>
       <td>${p.shop_items_done}/${p.shop_items_total} dibeli</td>
       <td class="row-actions">
@@ -746,7 +895,7 @@ async function loadProjects() {
     tbody.appendChild(tr);
   });
   if (!(data.projects || []).length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="muted">Belum ada proyek tersimpan. Mulai dari tab Estimator AI.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">Belum ada proyek tersimpan. Mulai dari tab Estimator AI.</td></tr>';
   }
 }
 
@@ -755,9 +904,19 @@ async function openProject(id) {
   const data = await res.json();
   if (!res.ok || data.error) { alert(data.error); return; }
   const p = data.project;
+  const matSum = data.items.reduce((s, it) => s + Number(it.subtotal_estimate || 0), 0);
+  const labSum = data.labor.reduce((s, l) => s + Number(l.subtotal_estimate || 0), 0);
+  const grand = (matSum + labSum) * (1 + Number(p.overhead_percent || 0) / 100);
+  const vol = Number(p.primary_volume || 0);
+  const unit = p.primary_unit || "m'";
+  const cRate = Number(p.contractor_rate || 0);
+
   document.getElementById('projectDetailCard').classList.remove('hidden');
   document.getElementById('detailTitle').textContent = p.title;
-  document.getElementById('detailMeta').textContent = `Jenis: ${p.work_type} • Dimensi: ${p.dimensions_input || '-'} • Est. Durasi: ${p.estimated_days} hari`;
+  document.getElementById('detailMeta').textContent =
+    `Jenis: ${p.work_type} • Skema: ${p.labor_pricing_mode || 'harian'} • Dimensi: ${p.dimensions_input || '-'} • Durasi: ${p.estimated_days} hari`
+    + (vol > 0 ? ` • Volume: ${vol} ${unit} (${rp(grand / vol)}/${unit})` : '')
+    + (cRate > 0 && vol > 0 ? ` • Tawaran Pemborong: ${rp(cRate)}/${unit} (Total ${rp(cRate * vol)})` : '');
   document.getElementById('detailSummary').innerHTML = `<strong>Penjelasan AI:</strong> ${esc(p.ai_summary || '-')}` +
     (p.ai_warnings ? `<div class="muted" style="margin-top:6px;"><strong>Peringatan:</strong> ${esc(p.ai_warnings)}</div>` : '');
 
@@ -781,11 +940,16 @@ async function openProject(id) {
   const lBody = document.getElementById('detailLaborBody');
   lBody.innerHTML = '';
   data.labor.forEach(l => {
+    const pType = l.pricing_type || 'harian';
+    const calcTxt = pType === 'harian'
+      ? `${l.worker_count} org × ${l.estimated_days} hari`
+      : `${l.volume} ${pricingLabels[pType] || pType}`;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td><strong>${esc(l.role_name)}</strong></td>
+      <td><span class="badge badge-info">${esc(pricingLabels[pType] || pType)}</span></td>
       <td>${esc(l.task_scope || '')}</td>
-      <td>${l.worker_count} org × ${l.estimated_days} hari</td>
+      <td>${calcTxt}</td>
       <td class="right">${rp(l.subtotal_estimate)}</td>
       <td><input type="number" step="1000" value="${l.actual_cost ?? ''}" style="width:110px" onchange="saveActual('labor', ${l.id}, null, this.value)"></td>
     `;

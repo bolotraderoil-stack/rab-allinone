@@ -60,14 +60,19 @@ try {
             : trim((string)($body['field_warnings'] ?? ''));
         $estDays = (float) ($body['estimated_days'] ?? 0);
         $overhead = (float) ($body['overhead_percent'] ?? 0);
+        $primaryVol = ($body['primary_volume'] === '' || $body['primary_volume'] === null) ? null : (float) $body['primary_volume'];
+        $primaryUnit = trim($body['primary_unit'] ?? "m'");
+        $contractorRate = ($body['contractor_rate'] === '' || $body['contractor_rate'] === null) ? null : (float) $body['contractor_rate'];
+        $laborMode = in_array($body['labor_pricing_mode'] ?? 'harian', ['harian','borongan_tenaga','borongan_plus'], true)
+            ? $body['labor_pricing_mode'] : 'harian';
         $imageUrl = trim($body['image_url'] ?? '');
 
         $pdo->beginTransaction();
         $stmt = $pdo->prepare("
-            INSERT INTO projects (title, work_type, dimensions_input, user_notes, ai_summary, ai_warnings, estimated_days, overhead_percent, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+            INSERT INTO projects (title, work_type, dimensions_input, user_notes, ai_summary, ai_warnings, estimated_days, overhead_percent, primary_volume, primary_unit, contractor_rate, labor_pricing_mode, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         ");
-        $stmt->execute([$title, $workType, $dimensions, $notes, $aiSummary, $aiWarnings, $estDays, $overhead]);
+        $stmt->execute([$title, $workType, $dimensions, $notes, $aiSummary, $aiWarnings, $estDays, $overhead, $primaryVol, $primaryUnit, $contractorRate, $laborMode]);
         $projectId = (int) $pdo->lastInsertId();
 
         if ($imageUrl !== '') {
@@ -108,18 +113,23 @@ try {
 
         $insLabor = $pdo->prepare("
             INSERT INTO project_labor
-            (project_id, labor_rate_id, role_name, worker_count, estimated_days, daily_rate, subtotal_estimate, task_scope)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (project_id, labor_rate_id, role_name, pricing_type, volume, worker_count, estimated_days, daily_rate, subtotal_estimate, task_scope)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
+        $allowedPricing = ['harian','m_lari','m2','m3','titik','ls'];
         foreach (($body['labor_plan'] ?? []) as $l) {
+            $pType = in_array($l['pricing_type'] ?? 'harian', $allowedPricing, true) ? $l['pricing_type'] : 'harian';
+            $vol = max(0.01, (float) ($l['volume'] ?? 1));
             $workers = max(1, (int) ($l['worker_count'] ?? 1));
             $days = max(0.1, (float) ($l['estimated_days'] ?? 1));
             $rate = (float) ($l['daily_rate'] ?? 0);
-            $subtotal = $workers * $days * $rate;
+            $subtotal = ($pType === 'harian') ? ($workers * $days * $rate) : ($vol * $rate);
             $insLabor->execute([
                 $projectId,
                 !empty($l['labor_rate_id']) ? (int)$l['labor_rate_id'] : null,
                 trim($l['role_name'] ?? 'Kenek / Pekerja'),
+                $pType,
+                $vol,
                 $workers,
                 $days,
                 $rate,
