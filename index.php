@@ -422,7 +422,7 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
           <div id="detailMeta" class="muted"></div>
         </div>
         <div class="row-actions no-print">
-          <button class="btn btn-secondary btn-sm" onclick="window.print()">Cetak / PDF</button>
+          <a id="btnPdfRab" class="btn btn-primary btn-sm" target="_blank" href="#">PDF RAB</a><a id="btnPdfBelanja" class="btn btn-secondary btn-sm" target="_blank" href="#">PDF Belanja</a>
           <button class="btn btn-secondary btn-sm" onclick="document.getElementById('projectDetailCard').classList.add('hidden')">Tutup</button>
         </div>
       </div>
@@ -954,6 +954,7 @@ async function loadProjects() {
       <td>${p.shop_items_done}/${p.shop_items_total} dibeli</td>
       <td class="row-actions">
         <button class="btn btn-primary btn-sm" onclick="openProject(${p.id})">Buka / Belanja</button>
+        <a class="btn btn-secondary btn-sm" target="_blank" href="export_pdf.php?id=${p.id}&mode=rab">PDF</a>
         <button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id})">Hapus</button>
       </td>
     `;
@@ -978,6 +979,8 @@ async function openProject(id) {
 
   document.getElementById('projectDetailCard').classList.remove('hidden');
   document.getElementById('detailTitle').textContent = p.title;
+  document.getElementById('btnPdfRab').href = 'export_pdf.php?id=' + p.id + '&mode=rab';
+  document.getElementById('btnPdfBelanja').href = 'export_pdf.php?id=' + p.id + '&mode=belanja';
   document.getElementById('detailMeta').textContent =
     `Jenis: ${p.work_type} • Skema: ${p.labor_pricing_mode || 'harian'} • Dimensi: ${p.dimensions_input || '-'} • Durasi: ${p.estimated_days} hari`
     + (vol > 0 ? ` • Volume: ${vol} ${unit} (${rp(grand / vol)}/${unit})` : '')
@@ -1165,6 +1168,135 @@ async function delMaster(type, id) {
   });
   if (type === 'labor') loadMasterLabor(); else loadMasterMaterials();
 }
+
+// === AKUN & KELOLA USER ===
+const cpForm = document.getElementById('changePassForm');
+if (cpForm) {
+  cpForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const old_password = document.getElementById('cpOld').value;
+    const new_password = document.getElementById('cpNew').value;
+    const confirmPass = document.getElementById('cpConfirm').value;
+    if (new_password !== confirmPass) {
+      alert('Konfirmasi password baru tidak sama.');
+      return;
+    }
+    try {
+      const res = await fetch('api_users.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ action: 'change_own_password', old_password, new_password })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { alert(data.error || 'Gagal mengganti password.'); return; }
+      alert(data.message || 'Password berhasil diperbarui.');
+      cpForm.reset();
+    } catch (err) {
+      alert('Gagal terhubung ke server: ' + err.message);
+    }
+  });
+}
+
+const IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>;
+const CURRENT_USER_ID = <?= (int)($me['id'] ?? 0) ?>;
+
+async function loadUsers() {
+  if (!IS_ADMIN) return;
+  const tbody = document.getElementById('usersListBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('api_users.php?action=list&_=' + Date.now(), { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      tbody.innerHTML = `<tr><td colspan="5">${esc(data.error || 'Gagal memuat daftar user')}</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = '';
+    (data.users || []).forEach(u => {
+      const isSelf = Number(u.id) === CURRENT_USER_ID;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${esc(u.username)}</strong>${isSelf ? ' <span class="badge badge-info">Anda</span>' : ''}</td>
+        <td>${esc(u.name)}</td>
+        <td><span class="badge ${u.role === 'admin' ? 'badge-ok' : 'badge-info'}">${esc(u.role)}</span></td>
+        <td>${Number(u.is_active) === 1 ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>'}</td>
+        <td class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="resetUserPass(${u.id}, '${esc(u.username)}')">Reset Password</button>
+          ${!isSelf ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleUserActive(${u.id}, ${Number(u.is_active) === 1 ? 0 : 1})">${Number(u.is_active) === 1 ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
+          ${!isSelf ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${esc(u.username)}')">Hapus</button>` : ''}
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="5">Error jaringan: ${esc(err.message)}</td></tr>`;
+  }
+}
+
+const addUserForm = document.getElementById('addUserForm');
+if (addUserForm) {
+  addUserForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const payload = {
+      action: 'create',
+      username: document.getElementById('nuUsername').value.trim().toLowerCase(),
+      name: document.getElementById('nuName').value.trim(),
+      role: document.getElementById('nuRole').value,
+      password: document.getElementById('nuPass').value
+    };
+    try {
+      const res = await fetch('api_users.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { alert(data.error || 'Gagal membuat akun.'); return; }
+      alert('Akun baru berhasil disimpan ke database!');
+      addUserForm.reset();
+      await loadUsers();
+    } catch (err) {
+      alert('Gagal terhubung ke server: ' + err.message);
+    }
+  });
+}
+
+async function resetUserPass(id, username) {
+  const new_password = prompt(`Masukkan password baru untuk "${username}" (min. 6 karakter):`);
+  if (!new_password) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'reset_password', id, new_password })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal reset password.'); return; }
+  alert(`Password untuk "${username}" berhasil direset.`);
+}
+
+async function toggleUserActive(id, is_active) {
+  const res = await fetch('api_users.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'toggle_active', id, is_active })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal mengubah status.'); return; }
+  loadUsers();
+}
+
+async function deleteUser(id, username) {
+  if (!confirm(`Hapus akun "${username}"?`)) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'delete', id })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal menghapus akun.'); return; }
+  loadUsers();
+}
+
 </script>
 </body>
 </html>
