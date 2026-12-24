@@ -60,7 +60,11 @@ try {
 
 $materialNames = array_map(fn($m) => $m['name'], $materials);
 $laborRoles = array_map(fn($r) => $r['role_name'], $laborRates);
-$systemPrompt = build_estimator_system_prompt($materialNames, $laborRoles);
+$pastProjects = [];
+try {
+    $pastProjects = db()->query("SELECT title, work_type, dimensions_input, primary_volume, primary_unit, estimated_days FROM projects ORDER BY id DESC LIMIT 10")->fetchAll();
+} catch (Throwable $ignore) {}
+$systemPrompt = build_estimator_system_prompt($materialNames, $laborRoles, $pastProjects);
 
 $userPrompt = "Jenis pekerjaan pilihan user: {$workType}\n"
     . "Dimensi / ukuran: " . ($dimensions ?: '(tidak disebut, perkirakan dari gambar/standar)') . "\n"
