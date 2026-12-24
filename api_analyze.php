@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/auth.php';
+require_login_api();
 require_once __DIR__ . '/prompt.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

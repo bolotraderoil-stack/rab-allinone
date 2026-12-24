@@ -129,3 +129,13 @@ INSERT IGNORE INTO materials (code, name, category, spec, usage_unit, buy_unit, 
 ('CNS-SKR', 'Sekrup Gypsum / Roofing', 'consumables', 'dus isi ~500 pcs', 'dus', 'dus', 1.000, 5.00, 45000, 'Toko plafon'),
 ('BNG-KRG', 'Karung Puing', 'alat_bongkar', 'karung ukuran 50kg', 'bh', 'bh', 1.000, 10.00, 3500, 'TB lokal'),
 ('BNG-ANG', 'Jasa Buang Puing', 'alat_bongkar', '1 rit / pick up', 'rit', 'rit', 1.000, 0.00, 250000, 'Lokal');
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(60) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  role ENUM('admin','user') NOT NULL DEFAULT 'admin',
+  password_hash VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

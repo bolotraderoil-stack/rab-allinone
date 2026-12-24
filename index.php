@@ -1,3 +1,9 @@
+<?php
+require_once __DIR__ . '/auth.php';
+require_login_page();
+$me = current_user();
+$isAdmin = (($me['role'] ?? '') === 'admin');
+?>
 <!doctype html>
 <html lang="id">
 <head>
@@ -206,6 +212,9 @@
     <button data-tab="projects">Proyek &amp; Belanja</button>
     <button data-tab="materials">Master Harga</button>
     <button data-tab="labor">Master Upah</button>
+    <button data-tab="users">Akun</button>
+    <span style="color:#9db0c2;font-size:12px;align-self:center;margin:0 4px;"><?= htmlspecialchars($me["name"] ?? "User", ENT_QUOTES, "UTF-8") ?></span>
+    <a href="logout.php" style="color:#fecaca;border:1px solid #7f1d1d;padding:7px 12px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:600;">Keluar</a>
   </nav>
 </header>
 
@@ -548,6 +557,61 @@
       </div>
     </div>
   </section>
+
+  <!-- TAB 5: AKUN & KELOLA USER -->
+  <section id="tab-users" class="tab-panel">
+    <div class="card" style="max-width:520px;">
+      <h2>Ganti Password Saya</h2>
+      <form id="changePassForm" class="grid" style="grid-template-columns:1fr;">
+        <div><label>Password Lama</label><input type="password" id="cpOld" required autocomplete="current-password"></div>
+        <div><label>Password Baru (min. 6 karakter)</label><input type="password" id="cpNew" required minlength="6" autocomplete="new-password"></div>
+        <div><label>Ulangi Password Baru</label><input type="password" id="cpConfirm" required minlength="6" autocomplete="new-password"></div>
+        <div><button type="submit" class="btn btn-primary">Simpan Password Baru</button></div>
+      </form>
+    </div>
+
+    <?php if ($isAdmin): ?>
+    <div class="card">
+      <h2>Tambah Akun User Baru (Khusus Admin)</h2>
+      <form id="addUserForm" class="grid">
+        <div><label>Username (huruf kecil/angka)</label><input type="text" id="nuUsername" required placeholder="budi"></div>
+        <div><label>Nama Lengkap</label><input type="text" id="nuName" required placeholder="Budi Santoso"></div>
+        <div>
+          <label>Role</label>
+          <select id="nuRole">
+            <option value="user">User (Estimator)</option>
+            <option value="admin">Admin (Bisa kelola akun)</option>
+          </select>
+        </div>
+        <div><label>Password Awal (min. 6 karakter)</label><input type="password" id="nuPass" required minlength="6"></div>
+        <div style="display:flex;align-items:flex-end;">
+          <button type="submit" class="btn btn-primary">Buat Akun</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2>Daftar Akun Terdaftar</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="loadUsers()">Muat Ulang</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Nama</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="usersListBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <?php endif; ?>
+  </section>
 </main>
 
 <script>
@@ -584,6 +648,7 @@ document.querySelectorAll('nav button').forEach(btn => {
     if (tab === 'projects') loadProjects();
     if (tab === 'materials') loadMasterMaterials();
     if (tab === 'labor') loadMasterLabor();
+    if (tab === 'users' && typeof loadUsers === 'function') loadUsers();
   });
 });
 
