@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAB Teknik All-in-One — AI Estimator & Daftar Belanja</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --text: #18212b;
+      --muted: #5c6b7a;
+      --line: #dbe2ea;
+      --accent: #0f766e;
+      --accent-dark: #0b5a54;
+      --accent-soft: #e6f4f2;
+      --warn-bg: #fff8e6;
+      --warn-border: #f0c36d;
+      --warn-text: #855a07;
+      --danger: #b91c1c;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header {
+      background: #12202c;
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.2px; }
+    header small { display: block; font-size: 11px; color: #9db0c2; font-weight: 400; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    nav button {
+      background: transparent;
+      color: #d6e1ec;
+      border: 1px solid #304558;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    nav button.active, nav button:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    main { max-width: 1180px; margin: 18px auto 40px; padding: 0 14px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent-dark); }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 74px; resize: vertical; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-secondary { background: #eef2f6; color: var(--text); border-color: var(--line); }
+    .btn-danger { background: #fee2e2; color: var(--danger); border-color: #fecaca; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    .upload-box {
+      border: 2px dashed #b9c8d8;
+      border-radius: 9px;
+      padding: 14px;
+      text-align: center;
+      background: #fafcfd;
+      cursor: pointer;
+    }
+    .upload-box img { max-height: 180px; max-width: 100%; margin-top: 8px; border-radius: 6px; }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--accent-soft);
+      border: 1px solid #cce7e4;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kpi span { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi strong { font-size: 17px; color: var(--accent-dark); }
+    .alert-warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 7px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f1f5f9; font-size: 12px; color: #334155; white-space: nowrap; }
+    td input[type="number"], td input[type="text"] { padding: 5px 6px; font-size: 12px; }
+    tr.unmatched td { background: #fffdf0; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-info { background: #e0f2fe; color: #075985; }
+    .right { text-align: right; white-space: nowrap; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    .loading { color: var(--accent-dark); font-weight: 600; margin-left: 10px; }
+    @media print {
+      header, .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>RAB Teknik All-in-One</h1>
+    <small>Sipil • Renovasi • Bongkaran • Partisi/Plafon • WC • Pagar • Fabrikasi</small>
+  </div>
+  <nav>
+    <button class="active" data-tab="estimator">Estimator AI</button>
+    <button data-tab="projects">Proyek &amp; Belanja</button>
+    <button data-tab="materials">Master Harga</button>
+    <button data-tab="labor">Master Upah</button>
+  </nav>
+</header>
+
+<main>
+  <!-- TAB 1: ESTIMATOR AI -->
+  <section id="tab-estimator" class="tab-panel active">
+    <div class="card">
+      <h2>1. Masukkan Gambar / Sketsa &amp; Spesifikasi</h2>
+      <form id="estimateForm">
+        <div class="grid">
+          <div>
+            <label>Upload Foto / Sketsa / Screenshot SketchUp (opsional)</label>
+            <label class="upload-box" for="imageInput">
+              <div id="uploadHint">Klik untuk pilih gambar (JPG / PNG / WEBP, maks 8 MB)</div>
+              <img id="imagePreview" class="hidden" alt="Preview">
+              <input type="file" id="imageInput" name="image" accept="image/jpeg,image/png,image/webp" class="hidden">
+            </label>
+          </div>
+          <div>
+            <label>Jenis Pekerjaan</label>
+            <select name="work_type" id="workType">
+              <option value="multi">Otomatis / Multi-Disiplin</option>
+              <option value="fabrikasi">Fabrikasi / Meja / Rangka Besi</option>
+              <option value="partisi_plafon">Kamar Partisi &amp; Plafon</option>
+              <option value="renovasi">Renovasi Bangunan / Ruangan</option>
+              <option value="bongkaran">Bongkar-Bongkar &amp; Buang Puing</option>
+              <option value="wc_sanitasi">Bikin / Renovasi WC &amp; Kamar Mandi</option>
+              <option value="pagar">Pagar / Kanopi / Gerbang</option>
+              <option value="sipil_baru">Bangunan / Struktur Sipil Baru</option>
+              <option value="mep_listrik">MEP / Listrik / Pipa</option>
+            </select>
+
+            <label style="margin-top:10px;">Ukuran / Dimensi Utama</label>
+            <input type="text" name="dimensions" id="dimensions" placeholder="Contoh: Meja 160x70x75 cm atau Kamar 3x4 m tinggi 3 m">
+          </div>
+          <div>
+            <label>Material yang Diinginkan</label>
+            <textarea name="materials_note" id="materialsNote" placeholder="Contoh: Hollow 4x4 galvanis + multiplek 18mm HPL, atau Partisi gypsum rangka hollow galvalum"></textarea>
+            <label style="margin-top:8px;">Catatan Tambahan Lapangan</label>
+            <input type="text" name="notes" id="notes" placeholder="Contoh: Ada bongkaran dinding lama, akses buang puing sempit">
+          </div>
+        </div>
+        <div style="margin-top:14px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+          <button type="submit" class="btn btn-primary" id="btnAnalyze">Analisis dengan AI</button>
+          <span id="analyzeStatus" class="loading hidden">Sedang menganalisis &amp; memecah kebutuhan...</span>
+        </div>
+      </form>
+    </div>
+
+    <div id="resultSection" class="hidden">
+      <div id="demoBanner" class="alert-warn hidden">
+        <strong>Mode Demo Aktif:</strong> <code>GEMINI_API_KEY</code> di <code>config.php</code> belum diisi, sehingga hasil di bawah adalah contoh simulasi. Isi API key Gemini Anda agar gambar dan spesifikasi benar-benar dianalisis AI.
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px;">
+          <div style="flex:1; min-width:240px;">
+            <label>Judul Proyek</label>
+            <input type="text" id="resTitle" style="font-weight:700; font-size:15px;">
+          </div>
+          <div style="width:140px;">
+            <label>Est. Hari Kalender</label>
+            <input type="number" step="0.5" min="0.5" id="resCalendarDays">
+          </div>
+          <div style="width:130px;">
+            <label>Overhead (%)</label>
+            <input type="number" step="0.5" min="0" value="0" id="resOverhead">
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div class="kpi"><span>Total Material</span><strong id="kpiMaterial">Rp 0</strong></div>
+          <div class="kpi"><span>Total Upah Tukang</span><strong id="kpiLabor">Rp 0</strong></div>
+          <div class="kpi"><span>Overhead / Cadangan</span><strong id="kpiOverhead">Rp 0</strong></div>
+          <div class="kpi"><span>Estimasi Grand Total</span><strong id="kpiGrand">Rp 0</strong></div>
+        </div>
+
+        <div id="aiExplanationBox" style="background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px;">
+          <strong>Penjelasan Teknis &amp; Urutan Kerja AI:</strong>
+          <div id="resExplanation" style="margin-top:4px;"></div>
+          <div id="resWarnings" class="muted" style="margin-top:8px;"></div>
+          <div id="resQuestions" class="muted" style="margin-top:6px;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+          <h3>Daftar Kebutuhan Material &amp; Consumables (Editable)</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addBlankItem()">+ Tambah Baris Material</button>
+        </div>
+        <div class="table-wrap">
+          <table id="itemsTable">
+            <thead>
+              <tr>
+                <th>Belanja</th>
+                <th>Bagian</th>
+                <th>Nama Material &amp; Spek</th>
+                <th>Qty Bersih</th>
+                <th>Satuan</th>
+                <th>Waste %</th>
+                <th>Konversi</th>
+                <th>Qty Beli</th>
+                <th>Satuan Beli</th>
+                <th>Harga Satuan (Rp)</th>
+                <th class="right">Subtotal</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:16px 0 6px; flex-wrap:wrap; gap:8px;">
+          <h3>Komposisi Tukang &amp; Estimasi Upah (Editable)</h3>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addBlankLabor()">+ Tambah Keahlian Tukang</button>
+        </div>
+        <div class="table-wrap">
+          <table id="laborTable">
+            <thead>
+              <tr>
+                <th>Keahlian</th>
+                <th>Tugas Spesifik</th>
+                <th>Jml Orang</th>
+                <th>Est. Hari</th>
+                <th>Tarif / Hari (Rp)</th>
+                <th class="right">Subtotal Upah</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="laborBody"></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" onclick="saveProject()">Simpan ke Proyek &amp; Daftar Belanja</button>
+          <button type="button" class="btn btn-secondary no-print" onclick="window.print()">Cetak Draft</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: PROYEK & DAFTAR BELANJA -->
+  <section id="tab-projects" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2>Daftar Proyek Tersimpan</h2>
+        <button class="btn btn-secondary btn-sm" onclick="loadProjects()">Muat Ulang</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Judul Proyek</th>
+              <th>Jenis</th>
+              <th>Est. Hari</th>
+              <th class="right">RAB Material</th>
+              <th class="right">RAB Upah</th>
+              <th class="right">Grand Total</th>
+              <th>Belanja</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="projectsListBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="projectDetailCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h2 id="detailTitle" style="margin-bottom:4px;"></h2>
+          <div id="detailMeta" class="muted"></div>
+        </div>
+        <div class="row-actions no-print">
+          <button class="btn btn-secondary btn-sm" onclick="window.print()">Cetak / PDF</button>
+          <button class="btn btn-secondary btn-sm" onclick="document.getElementById('projectDetailCard').classList.add('hidden')">Tutup</button>
+        </div>
+      </div>
+
+      <div id="detailSummary" style="background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:12px;"></div>
+
+      <h3>Checklist Daftar Belanja &amp; Realisasi Aktual</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Sudah Beli</th>
+              <th>Bagian</th>
+              <th>Barang &amp; Spek</th>
+              <th>Qty Beli</th>
+              <th class="right">Est. Harga</th>
+              <th class="right">Est. Subtotal</th>
+              <th>Qty Aktual</th>
+              <th>Biaya Aktual (Rp)</th>
+            </tr>
+          </thead>
+          <tbody id="detailItemsBody"></tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:16px;">Upah Tukang &amp; Realisasi</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Keahlian</th>
+              <th>Tugas</th>
+              <th>Orang × Hari</th>
+              <th class="right">Est. Upah</th>
+              <th>Biaya Aktual (Rp)</th>
+            </tr>
+          </thead>
+          <tbody id="detailLaborBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: MASTER HARGA MATERIAL -->
+  <section id="tab-materials" class="tab-panel">
+    <div class="card">
+      <h2>Tambah / Edit Harga Material Lokal</h2>
+      <form id="materialForm" class="grid">
+        <input type="hidden" id="matId">
+        <div><label>Nama Material</label><input type="text" id="matName" required placeholder="Besi Hollow Galvanis 4x4"></div>
+        <div>
+          <label>Kategori</label>
+          <select id="matCat">
+            <option value="sipil">Sipil</option>
+            <option value="besi_plat">Besi &amp; Plat</option>
+            <option value="kayu_triplek">Kayu &amp; Triplek</option>
+            <option value="partisi_plafon">Partisi &amp; Plafon</option>
+            <option value="sanitasi_plumbing">Sanitasi &amp; Plumbing</option>
+            <option value="listrik_mep">Listrik &amp; MEP</option>
+            <option value="cat_finishing">Cat &amp; Finishing</option>
+            <option value="consumables">Consumables</option>
+            <option value="alat_bongkar">Bongkaran &amp; Puing</option>
+            <option value="lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div><label>Spek Singkat</label><input type="text" id="matSpec" placeholder="panjang 6m / 122x244cm"></div>
+        <div><label>Satuan Hitung</label><input type="text" id="matUsage" value="m"></div>
+        <div><label>Satuan Beli Toko</label><input type="text" id="matBuy" value="batang"></div>
+        <div><label>Faktor Konversi</label><input type="number" step="0.001" id="matConv" value="6"></div>
+        <div><label>Waste Default (%)</label><input type="number" step="0.5" id="matWaste" value="5"></div>
+        <div><label>Harga / Satuan Beli (Rp)</label><input type="number" step="100" id="matPrice" required></div>
+        <div><label>Catatan Toko / Supplier</label><input type="text" id="matSupplier" placeholder="TB Maju Jaya"></div>
+        <div style="display:flex; align-items:flex-end; gap:6px;">
+          <button type="submit" class="btn btn-primary">Simpan Material</button>
+          <button type="button" class="btn btn-secondary" onclick="resetMatForm()">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Daftar Master Harga Material</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Kategori</th>
+              <th>Spek</th>
+              <th>Konversi Beli</th>
+              <th>Waste</th>
+              <th class="right">Harga Beli</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="masterMatBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: MASTER UPAH -->
+  <section id="tab-labor" class="tab-panel">
+    <div class="card">
+      <h2>Tambah / Edit Tarif Tukang</h2>
+      <form id="laborForm" class="grid">
+        <input type="hidden" id="labId">
+        <div><label>Nama Keahlian</label><input type="text" id="labRole" required placeholder="Tukang Batu"></div>
+        <div><label>Tarif Harian (Rp)</label><input type="number" step="1000" id="labRate" required></div>
+        <div><label>Catatan</label><input type="text" id="labNotes" placeholder="Pasangan, plester, aci"></div>
+        <div style="display:flex; align-items:flex-end; gap:6px;">
+          <button type="submit" class="btn btn-primary">Simpan Tarif</button>
+          <button type="button" class="btn btn-secondary" onclick="resetLabForm()">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Daftar Tarif Tenaga Kerja</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Keahlian</th>
+              <th class="right">Tarif / Hari</th>
+              <th>Catatan</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="masterLabBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const rp = n => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+let currentDraft = {
+  image_url: '',
+  work_type: 'multi',
+  dimensions_input: '',
+  user_notes: '',
+  technical_explanation: '',
+  field_warnings: [],
+  components: [],
+  labor_plan: []
+};
+
+// Navigation Tabs
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('tab-' + tab).classList.add('active');
+    if (tab === 'projects') loadProjects();
+    if (tab === 'materials') loadMasterMaterials();
+    if (tab === 'labor') loadMasterLabor();
+  });
+});
+
+// Image Preview
+document.getElementById('imageInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  const img = document.getElementById('imagePreview');
+  const hint = document.getElementById('uploadHint');
+  if (file) {
+    img.src = URL.createObjectURL(file);
+    img.classList.remove('hidden');
+    hint.textContent = file.name;
+  }
+});
+
+// Analyze Form Submit
+document.getElementById('estimateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('btnAnalyze');
+  const status = document.getElementById('analyzeStatus');
+  btn.disabled = true;
+  status.classList.remove('hidden');
+
+  try {
+    const fd = new FormData(e.target);
+    const res = await fetch('api_analyze.php', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || data.error) {
+      alert(data.error || 'Terjadi kesalahan saat menganalisis.');
+      return;
+    }
+    currentDraft = data;
+    renderDraft();
+  } catch (err) {
+    alert('Gagal terhubung ke server: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    status.classList.add('hidden');
+  }
+});
+
+function renderDraft() {
+  document.getElementById('resultSection').classList.remove('hidden');
+  document.getElementById('demoBanner').classList.toggle('hidden', !currentDraft.demo_mode);
+  document.getElementById('resTitle').value = currentDraft.project_title_suggestion || 'Proyek Baru';
+  document.getElementById('resCalendarDays').value = currentDraft.total_calendar_days_estimate || 1;
+  document.getElementById('resExplanation').textContent = currentDraft.technical_explanation || '-';
+
+  const warns = currentDraft.field_warnings || [];
+  document.getElementById('resWarnings').innerHTML = warns.length
+    ? '<strong>Cek di Lokasi:</strong> ' + warns.map(esc).join(' • ')
+    : '';
+  const qs = currentDraft.missing_info_questions || [];
+  document.getElementById('resQuestions').innerHTML = qs.length
+    ? '<strong>Info tambahan yang bisa memperjelas:</strong> ' + qs.map(esc).join(' • ')
+    : '';
+
+  renderItemsTable();
+  renderLaborTable();
+  recalcTotals();
+}
+
+function calcBuyQty(raw, waste, conv) {
+  const needed = Math.max(0, Number(raw || 0)) * (1 + Math.max(0, Number(waste || 0)) / 100);
+  const c = Number(conv || 1) > 0 ? Number(conv) : 1;
+  return Math.ceil(needed / c);
+}
+
+function renderItemsTable() {
+  const tbody = document.getElementById('itemsBody');
+  tbody.innerHTML = '';
+  currentDraft.components.forEach((c, i) => {
+    c.buy_qty = calcBuyQty(c.raw_qty, c.waste_percent, c.conversion_factor);
+    c.subtotal = c.buy_qty * Number(c.unit_price || 0);
+    const tr = document.createElement('tr');
+    if (!c.matched && Number(c.unit_price || 0) === 0) tr.className = 'unmatched';
+    tr.innerHTML = `
+      <td><input type="checkbox" ${c.in_shopping_list ? 'checked' : ''} onchange="currentDraft.components[${i}].in_shopping_list = this.checked ? 1 : 0"></td>
+      <td><input type="text" value="${esc(c.section_name)}" style="width:110px" onchange="currentDraft.components[${i}].section_name=this.value"></td>
+      <td>
+        <input type="text" value="${esc(c.item_name)}" style="width:170px; font-weight:600" onchange="currentDraft.components[${i}].item_name=this.value">
+        <div class="muted">${esc(c.spec)} ${c.ai_reason ? '— ' + esc(c.ai_reason) : ''}</div>
+        ${!c.matched && Number(c.unit_price||0)===0 ? '<span class="badge badge-warn">Isi harga satuan</span>' : ''}
+      </td>
+      <td><input type="number" step="0.1" value="${c.raw_qty}" style="width:68px" oninput="updateItem(${i},'raw_qty',this.value)"></td>
+      <td><input type="text" value="${esc(c.usage_unit)}" style="width:52px" onchange="currentDraft.components[${i}].usage_unit=this.value"></td>
+      <td><input type="number" step="0.5" value="${c.waste_percent}" style="width:58px" oninput="updateItem(${i},'waste_percent',this.value)"></td>
+      <td><input type="number" step="0.001" value="${c.conversion_factor}" style="width:62px" oninput="updateItem(${i},'conversion_factor',this.value)"></td>
+      <td><strong id="buyQty-${i}">${c.buy_qty}</strong></td>
+      <td><input type="text" value="${esc(c.buy_unit)}" style="width:64px" onchange="currentDraft.components[${i}].buy_unit=this.value"></td>
+      <td><input type="number" step="100" value="${c.unit_price}" style="width:95px" oninput="updateItem(${i},'unit_price',this.value)"></td>
+      <td class="right"><strong id="subItem-${i}">${rp(c.subtotal)}</strong></td>
+      <td><button type="button" class="btn btn-danger btn-sm" onclick="removeItem(${i})">×</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateItem(i, field, val) {
+  const c = currentDraft.components[i];
+  c[field] = Number(val || 0);
+  c.buy_qty = calcBuyQty(c.raw_qty, c.waste_percent, c.conversion_factor);
+  c.subtotal = c.buy_qty * Number(c.unit_price || 0);
+  document.getElementById('buyQty-' + i).textContent = c.buy_qty;
+  document.getElementById('subItem-' + i).textContent = rp(c.subtotal);
+  recalcTotals();
+}
+
+function addBlankItem() {
+  currentDraft.components.push({
+    material_id: null, matched: false, section_name: 'Tambahan',
+    item_name: 'Material Baru', spec: '', raw_qty: 1, usage_unit: 'bh',
+    waste_percent: 5, conversion_factor: 1, buy_qty: 1, buy_unit: 'bh',
+    unit_price: 0, subtotal: 0, ai_reason: '', in_shopping_list: 1
+  });
+  renderItemsTable();
+  recalcTotals();
+}
+
+function removeItem(i) {
+  currentDraft.components.splice(i, 1);
+  renderItemsTable();
+  recalcTotals();
+}
+
+function renderLaborTable() {
+  const tbody = document.getElementById('laborBody');
+  tbody.innerHTML = '';
+  currentDraft.labor_plan.forEach((l, i) => {
+    l.subtotal = Number(l.worker_count || 1) * Number(l.estimated_days || 1) * Number(l.daily_rate || 0);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" value="${esc(l.role_name)}" style="width:150px; font-weight:600" onchange="currentDraft.labor_plan[${i}].role_name=this.value"></td>
+      <td><input type="text" value="${esc(l.task_scope)}" style="width:220px" onchange="currentDraft.labor_plan[${i}].task_scope=this.value"></td>
+      <td><input type="number" min="1" step="1" value="${l.worker_count}" style="width:65px" oninput="updateLabor(${i},'worker_count',this.value)"></td>
+      <td><input type="number" min="0.5" step="0.5" value="${l.estimated_days}" style="width:65px" oninput="updateLabor(${i},'estimated_days',this.value)"></td>
+      <td><input type="number" step="1000" value="${l.daily_rate}" style="width:105px" oninput="updateLabor(${i},'daily_rate',this.value)"></td>
+      <td class="right"><strong id="subLab-${i}">${rp(l.subtotal)}</strong></td>
+      <td><button type="button" class="btn btn-danger btn-sm" onclick="removeLabor(${i})">×</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateLabor(i, field, val) {
+  const l = currentDraft.labor_plan[i];
+  l[field] = Number(val || 0);
+  l.subtotal = Number(l.worker_count || 0) * Number(l.estimated_days || 0) * Number(l.daily_rate || 0);
+  document.getElementById('subLab-' + i).textContent = rp(l.subtotal);
+  recalcTotals();
+}
+
+function addBlankLabor() {
+  currentDraft.labor_plan.push({
+    labor_rate_id: null, role_name: 'Kenek / Pekerja', worker_count: 1,
+    estimated_days: 1, daily_rate: 110000, subtotal: 110000, task_scope: ''
+  });
+  renderLaborTable();
+  recalcTotals();
+}
+
+function removeLabor(i) {
+  currentDraft.labor_plan.splice(i, 1);
+  renderLaborTable();
+  recalcTotals();
+}
+
+document.getElementById('resOverhead').addEventListener('input', recalcTotals);
+
+function recalcTotals() {
+  const mat = currentDraft.components.reduce((s, c) => s + Number(c.subtotal || 0), 0);
+  const lab = currentDraft.labor_plan.reduce((s, l) => s + Number(l.subtotal || 0), 0);
+  const ovPct = Number(document.getElementById('resOverhead').value || 0);
+  const ov = (mat + lab) * (ovPct / 100);
+  document.getElementById('kpiMaterial').textContent = rp(mat);
+  document.getElementById('kpiLabor').textContent = rp(lab);
+  document.getElementById('kpiOverhead').textContent = rp(ov);
+  document.getElementById('kpiGrand').textContent = rp(mat + lab + ov);
+}
+
+async function saveProject() {
+  const payload = {
+    action: 'save',
+    title: document.getElementById('resTitle').value || 'Proyek Baru',
+    work_type: currentDraft.work_type,
+    dimensions_input: currentDraft.dimensions_input,
+    user_notes: currentDraft.user_notes,
+    technical_explanation: currentDraft.technical_explanation,
+    field_warnings: currentDraft.field_warnings,
+    estimated_days: Number(document.getElementById('resCalendarDays').value || 0),
+    overhead_percent: Number(document.getElementById('resOverhead').value || 0),
+    image_url: currentDraft.image_url || '',
+    components: currentDraft.components,
+    labor_plan: currentDraft.labor_plan
+  };
+  const res = await fetch('api_projects.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) {
+    alert(data.error || 'Gagal menyimpan proyek.');
+    return;
+  }
+  alert('Proyek berhasil disimpan ke daftar proyek & daftar belanja!');
+  document.querySelector('nav button[data-tab="projects"]').click();
+}
+
+// Projects List & Detail
+async function loadProjects() {
+  const res = await fetch('api_projects.php?action=list');
+  const data = await res.json();
+  const tbody = document.getElementById('projectsListBody');
+  tbody.innerHTML = '';
+  (data.projects || []).forEach(p => {
+    const grand = (Number(p.material_total) + Number(p.labor_total)) * (1 + Number(p.overhead_percent || 0) / 100);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${esc(p.title)}</strong><div class="muted">${esc(p.dimensions_input || '')}</div></td>
+      <td><span class="badge badge-info">${esc(p.work_type)}</span></td>
+      <td>${p.estimated_days} hari</td>
+      <td class="right">${rp(p.material_total)}</td>
+      <td class="right">${rp(p.labor_total)}</td>
+      <td class="right"><strong>${rp(grand)}</strong></td>
+      <td>${p.shop_items_done}/${p.shop_items_total} dibeli</td>
+      <td class="row-actions">
+        <button class="btn btn-primary btn-sm" onclick="openProject(${p.id})">Buka / Belanja</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id})">Hapus</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+  if (!(data.projects || []).length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="muted">Belum ada proyek tersimpan. Mulai dari tab Estimator AI.</td></tr>';
+  }
+}
+
+async function openProject(id) {
+  const res = await fetch('api_projects.php?action=detail&id=' + id);
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error); return; }
+  const p = data.project;
+  document.getElementById('projectDetailCard').classList.remove('hidden');
+  document.getElementById('detailTitle').textContent = p.title;
+  document.getElementById('detailMeta').textContent = `Jenis: ${p.work_type} • Dimensi: ${p.dimensions_input || '-'} • Est. Durasi: ${p.estimated_days} hari`;
+  document.getElementById('detailSummary').innerHTML = `<strong>Penjelasan AI:</strong> ${esc(p.ai_summary || '-')}` +
+    (p.ai_warnings ? `<div class="muted" style="margin-top:6px;"><strong>Peringatan:</strong> ${esc(p.ai_warnings)}</div>` : '');
+
+  const iBody = document.getElementById('detailItemsBody');
+  iBody.innerHTML = '';
+  data.items.forEach(it => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="checkbox" ${it.is_purchased == 1 ? 'checked' : ''} onchange="togglePurchased(${it.id}, this.checked)"></td>
+      <td>${esc(it.section_name)}</td>
+      <td><strong>${esc(it.item_name)}</strong><div class="muted">${esc(it.spec || '')}</div></td>
+      <td><strong>${it.buy_qty} ${esc(it.buy_unit)}</strong></td>
+      <td class="right">${rp(it.locked_unit_price)}</td>
+      <td class="right">${rp(it.subtotal_estimate)}</td>
+      <td><input type="number" step="0.1" value="${it.actual_qty ?? ''}" style="width:70px" onchange="saveActual('item', ${it.id}, this.value, this.closest('tr').querySelector('.act-cost').value)"></td>
+      <td><input type="number" step="100" class="act-cost" value="${it.actual_cost ?? ''}" style="width:105px" onchange="saveActual('item', ${it.id}, this.closest('tr').querySelector('input[type=number]').value, this.value)"></td>
+    `;
+    iBody.appendChild(tr);
+  });
+
+  const lBody = document.getElementById('detailLaborBody');
+  lBody.innerHTML = '';
+  data.labor.forEach(l => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${esc(l.role_name)}</strong></td>
+      <td>${esc(l.task_scope || '')}</td>
+      <td>${l.worker_count} org × ${l.estimated_days} hari</td>
+      <td class="right">${rp(l.subtotal_estimate)}</td>
+      <td><input type="number" step="1000" value="${l.actual_cost ?? ''}" style="width:110px" onchange="saveActual('labor', ${l.id}, null, this.value)"></td>
+    `;
+    lBody.appendChild(tr);
+  });
+
+  document.getElementById('projectDetailCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function togglePurchased(itemId, checked) {
+  await fetch('api_projects.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'toggle_purchased', item_id: itemId, is_purchased: checked ? 1 : 0 })
+  });
+}
+
+async function saveActual(type, id, qty, cost) {
+  await fetch('api_projects.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'update_actual', type, id, actual_qty: qty, actual_cost: cost })
+  });
+}
+
+async function deleteProject(id) {
+  if (!confirm('Hapus proyek ini beserta daftar belanjanya?')) return;
+  await fetch('api_projects.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'delete', id })
+  });
+  loadProjects();
+}
+
+// Master Materials
+async function loadMasterMaterials() {
+  const res = await fetch('api_master.php?type=materials');
+  const data = await res.json();
+  const tbody = document.getElementById('masterMatBody');
+  tbody.innerHTML = '';
+  (data.items || []).forEach(m => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${esc(m.name)}</strong><div class="muted">${esc(m.supplier_note || '')}</div></td>
+      <td><span class="badge badge-info">${esc(m.category)}</span></td>
+      <td>${esc(m.spec || '')}</td>
+      <td>1 ${esc(m.buy_unit)} = ${m.conversion_factor} ${esc(m.usage_unit)}</td>
+      <td>${m.waste_percent}%</td>
+      <td class="right"><strong>${rp(m.unit_price)}</strong></td>
+      <td class="row-actions">
+        <button class="btn btn-secondary btn-sm" onclick='editMat(${JSON.stringify(m).replace(/'/g,"&#39;")})'>Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="delMaster('materials', ${m.id})">Hapus</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function editMat(m) {
+  document.getElementById('matId').value = m.id;
+  document.getElementById('matName').value = m.name;
+  document.getElementById('matCat').value = m.category;
+  document.getElementById('matSpec').value = m.spec || '';
+  document.getElementById('matUsage').value = m.usage_unit;
+  document.getElementById('matBuy').value = m.buy_unit;
+  document.getElementById('matConv').value = m.conversion_factor;
+  document.getElementById('matWaste').value = m.waste_percent;
+  document.getElementById('matPrice').value = m.unit_price;
+  document.getElementById('matSupplier').value = m.supplier_note || '';
+}
+function resetMatForm() {
+  document.getElementById('materialForm').reset();
+  document.getElementById('matId').value = '';
+}
+document.getElementById('materialForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const payload = {
+    type: 'materials',
+    action: 'save',
+    id: document.getElementById('matId').value || null,
+    name: document.getElementById('matName').value,
+    category: document.getElementById('matCat').value,
+    spec: document.getElementById('matSpec').value,
+    usage_unit: document.getElementById('matUsage').value,
+    buy_unit: document.getElementById('matBuy').value,
+    conversion_factor: document.getElementById('matConv').value,
+    waste_percent: document.getElementById('matWaste').value,
+    unit_price: document.getElementById('matPrice').value,
+    supplier_note: document.getElementById('matSupplier').value
+  };
+  await fetch('api_master.php', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  resetMatForm();
+  loadMasterMaterials();
+});
+
+// Master Labor
+async function loadMasterLabor() {
+  const res = await fetch('api_master.php?type=labor');
+  const data = await res.json();
+  const tbody = document.getElementById('masterLabBody');
+  tbody.innerHTML = '';
+  (data.items || []).forEach(l => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${esc(l.role_name)}</strong></td>
+      <td class="right"><strong>${rp(l.daily_rate)}</strong></td>
+      <td>${esc(l.notes || '')}</td>
+      <td class="row-actions">
+        <button class="btn btn-secondary btn-sm" onclick='editLab(${JSON.stringify(l).replace(/'/g,"&#39;")})'>Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="delMaster('labor', ${l.id})">Hapus</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+function editLab(l) {
+  document.getElementById('labId').value = l.id;
+  document.getElementById('labRole').value = l.role_name;
+  document.getElementById('labRate').value = l.daily_rate;
+  document.getElementById('labNotes').value = l.notes || '';
+}
+function resetLabForm() {
+  document.getElementById('laborForm').reset();
+  document.getElementById('labId').value = '';
+}
+document.getElementById('laborForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const payload = {
+    type: 'labor',
+    action: 'save',
+    id: document.getElementById('labId').value || null,
+    role_name: document.getElementById('labRole').value,
+    daily_rate: document.getElementById('labRate').value,
+    notes: document.getElementById('labNotes').value
+  };
+  await fetch('api_master.php', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  resetLabForm();
+  loadMasterLabor();
+});
+
+async function delMaster(type, id) {
+  if (!confirm('Hapus data master ini?')) return;
+  await fetch('api_master.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ type, action: 'delete', id })
+  });
+  if (type === 'labor') loadMasterLabor(); else loadMasterMaterials();
+}
+</script>
+</body>
+</html>
