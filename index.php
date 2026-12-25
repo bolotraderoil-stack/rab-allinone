@@ -199,251 +199,7 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
       .card { border: none; padding: 0; }
     }
   </style>
-  <script src="https://telegram.org/js/telegram-web-app.js">
-async function setUserTgId(id, username, current) {
-  const val = prompt(`Masukkan Telegram ID numerik untuk "${username}" (kosongkan untuk lepas):`, current);
-  if (val === null) return;
-  const res = await fetch('api_users.php', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'set_telegram_id', id, telegram_id: val.trim() })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { alert(data.error || 'Gagal menyimpan Telegram ID.'); return; }
-  loadUsers();
-}
-
-
-// === SAAS BILLING, KREDIT & QRIS TOP UP ===
-async function loadBilling() {
-  try {
-    const res = await fetch('api_billing.php?action=me&_=' + Date.now(), { cache: 'no-store' });
-    const data = await res.json();
-    if (!res.ok || !data.user) return;
-    const u = data.user;
-    const credTxt = (u.role === 'admin') ? '∞ Admin' : (u.ai_credits + ' Kredit');
-    const hdr = document.getElementById('headerCredits');
-    if (hdr) hdr.textContent = credTxt;
-    const big = document.getElementById('myCreditsBig');
-    if (big) big.textContent = credTxt;
-    if (document.getElementById('profCompany')) document.getElementById('profCompany').value = u.company_name || '';
-    if (document.getElementById('profPhone')) document.getElementById('profPhone').value = u.company_phone || '';
-    if (document.getElementById('profAddr')) document.getElementById('profAddr').value = u.company_address || '';
-
-    const ob = document.getElementById('ordersListBody');
-    if (ob) {
-      ob.innerHTML = '';
-      (data.orders || []).forEach(o => {
-        const badgeCls = o.status === 'paid' ? 'badge-ok' : (o.status === 'rejected' ? 'badge-danger' : 'badge-warn');
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td><code>${esc(o.order_code)}</code></td>
-          ${IS_ADMIN ? `<td>${esc(o.username || '')}</td>` : ''}
-          <td>${esc(o.package_name)}</td>
-          <td class="right"><strong>${rp(o.total_amount)}</strong></td>
-          <td><span class="badge ${badgeCls}">${esc(o.status)}</span></td>
-          ${IS_ADMIN ? `<td class="row-actions">${o.status === 'pending'
-            ? `<button type="button" class="btn btn-primary btn-sm" onclick="approveTopup(${o.id})">Approve</button>
-               <button type="button" class="btn btn-danger btn-sm" onclick="rejectTopup(${o.id})">Tolak</button>`
-            : '<span class="muted">Selesai</span>'}</td>` : ''}
-        `;
-        ob.appendChild(tr);
-      });
-      if (!(data.orders || []).length) {
-        ob.innerHTML = `<tr><td colspan="${IS_ADMIN ? 6 : 4}" class="muted">Belum ada order top up.</td></tr>`;
-      }
-    }
-    window._qrisUrl = data.qris_url || '';
-  } catch (e) {}
-}
-
-const pf = document.getElementById('profileForm');
-if (pf) {
-  pf.addEventListener('submit', async e => {
-    e.preventDefault();
-    const res = await fetch('api_billing.php', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        action: 'save_profile',
-        company_name: document.getElementById('profCompany').value.trim(),
-        company_phone: document.getElementById('profPhone').value.trim(),
-        company_address: document.getElementById('profAddr').value.trim()
-      })
-    });
-    const data = await res.json();
-    alert(data.message || data.error || 'Selesai');
-  });
-}
-
-const tf = document.getElementById('topupForm');
-if (tf) {
-  tf.addEventListener('submit', async e => {
-    e.preventDefault();
-    const res = await fetch('api_billing.php', {
-      method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        action: 'create_topup',
-        package: document.getElementById('tuPackage').value,
-        note: document.getElementById('tuNote').value.trim()
-      })
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) { alert(data.error || 'Gagal membuat order.'); return; }
-    const o = data.order;
-    const box = document.getElementById('qrisBox');
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div><strong>Order ${esc(o.order_code)} dibuat!</strong></div>
-      <div>Transfer tepat sebesar <strong style="font-size:15px;">${rp(o.total_amount)}</strong> (termasuk kode unik ${o.unique_code}) ke QRIS ShopeePay di bawah:</div>
-      ${window._qrisUrl
-        ? `<div style="margin:8px 0;text-align:center;"><img src="${esc(window._qrisUrl)}" style="max-width:220px;border-radius:8px;border:1px solid #cbd5e1;" alt="QRIS"></div>`
-        : `<div class="muted" style="margin:6px 0;"><em>Admin belum mengunggah gambar <code>uploads/qris.png</code>.</em></div>`}
-      <div>Setelah bayar, hubungi admin dengan menyebutkan kode <strong>${esc(o.order_code)}</strong> agar kredit <strong>+${o.credits}</strong> langsung diaktifkan.</div>
-    `;
-    loadBilling();
-  });
-}
-
-async function approveTopup(order_id) {
-  if (!confirm('Setujui order ini dan tambahkan kredit ke user?')) return;
-  const res = await fetch('api_billing.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'approve_topup', order_id })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { alert(data.error || 'Gagal approve.'); return; }
-  loadBilling();
-  if (typeof loadUsers === 'function') loadUsers();
-}
-
-async function rejectTopup(order_id) {
-  if (!confirm('Tolak order ini?')) return;
-  await fetch('api_billing.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'reject_topup', order_id })
-  });
-  loadBilling();
-}
-
-async function adjustCredits(user_id, username) {
-  const val = prompt(`Tambah/kurang kredit untuk "${username}" (contoh: 10 atau -2):`, '10');
-  if (val === null || val.trim() === '') return;
-  const delta = parseInt(val, 10);
-  if (isNaN(delta) || delta === 0) return;
-  const res = await fetch('api_billing.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'adjust_credits', user_id, delta, reason: 'Manual admin' })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { alert(data.error || 'Gagal update kredit.'); return; }
-  loadUsers();
-  loadBilling();
-}
-
-loadBilling();
-
-
-// === CUSTOM MODAL (kompatibel Telegram Mini App WebView) ===
-function openInputModal(title, desc, defaultVal, okText, isPassword) {
-  return new Promise(resolve => {
-    const m = document.getElementById('uiModal');
-    const inp = document.getElementById('uiModalInput');
-    document.getElementById('uiModalTitle').textContent = title;
-    document.getElementById('uiModalDesc').textContent = desc || '';
-    document.getElementById('uiModalOk').textContent = okText || 'Simpan';
-    inp.classList.remove('hidden');
-    inp.type = isPassword ? 'password' : 'text';
-    inp.value = defaultVal ?? '';
-    m.classList.remove('hidden');
-    setTimeout(() => inp.focus(), 50);
-
-    const done = val => {
-      m.classList.add('hidden');
-      okBtn.onclick = null; cancelBtn.onclick = null; inp.onkeydown = null;
-      resolve(val);
-    };
-    const okBtn = document.getElementById('uiModalOk');
-    const cancelBtn = document.getElementById('uiModalCancel');
-    okBtn.onclick = () => done(inp.value);
-    cancelBtn.onclick = () => done(null);
-    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); if (e.key === 'Escape') done(null); };
-  });
-}
-
-function openConfirmModal(title, desc, okText) {
-  return new Promise(resolve => {
-    const m = document.getElementById('uiModal');
-    const inp = document.getElementById('uiModalInput');
-    document.getElementById('uiModalTitle').textContent = title;
-    document.getElementById('uiModalDesc').textContent = desc || '';
-    document.getElementById('uiModalOk').textContent = okText || 'Ya, Lanjut';
-    inp.classList.add('hidden');
-    m.classList.remove('hidden');
-
-    const done = val => {
-      m.classList.add('hidden');
-      okBtn.onclick = null; cancelBtn.onclick = null;
-      resolve(val);
-    };
-    const okBtn = document.getElementById('uiModalOk');
-    const cancelBtn = document.getElementById('uiModalCancel');
-    okBtn.onclick = () => done(true);
-    cancelBtn.onclick = () => done(false);
-  });
-}
-
-// Override user action handlers with modal (no native prompt/confirm)
-window.adjustCredits = async function(user_id, username) {
-  const val = await openInputModal('Tambah / Kurang Kredit', `User: ${username} (contoh: 10 atau -2)`, '10', 'Simpan', false);
-  if (val === null || val.trim() === '') return;
-  const delta = parseInt(val, 10);
-  if (isNaN(delta) || delta === 0) return;
-  const res = await fetch('api_billing.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'adjust_credits', user_id, delta, reason: 'Manual admin' })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal update kredit.', 'Tutup'); return; }
-  loadUsers(); loadBilling();
-};
-
-window.setUserTgId = async function(id, username, current) {
-  const val = await openInputModal('Set Telegram ID', `Masukkan Telegram ID numerik untuk "${username}" (kosongkan untuk lepas):`, current || '', 'Simpan', false);
-  if (val === null) return;
-  const res = await fetch('api_users.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'set_telegram_id', id, telegram_id: val.trim() })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal menyimpan Telegram ID.', 'Tutup'); return; }
-  loadUsers();
-};
-
-window.resetUserPass = async function(id, username) {
-  const new_password = await openInputModal('Reset Password', `Password baru untuk "${username}" (min. 6 karakter):`, '', 'Simpan', true);
-  if (!new_password) return;
-  const res = await fetch('api_users.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'reset_password', id, new_password })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal reset password.', 'Tutup'); return; }
-  openConfirmModal('Berhasil', `Password untuk "${username}" berhasil direset.`, 'OK');
-};
-
-window.deleteUser = async function(id, username) {
-  const ok = await openConfirmModal('Hapus Akun', `Yakin ingin menghapus akun "${username}"?`, 'Hapus');
-  if (!ok) return;
-  const res = await fetch('api_users.php', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({ action: 'delete', id })
-  });
-  const data = await res.json();
-  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal menghapus akun.', 'Tutup'); return; }
-  loadUsers();
-};
-
-</script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 
@@ -949,6 +705,19 @@ window.deleteUser = async function(id, username) {
     <?php endif; ?>
   </section>
 </main>
+
+<!-- Modal Custom (pengganti prompt/confirm agar jalan mulus di Telegram Mini App) -->
+<div id="uiModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:12px;max-width:400px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+    <h3 id="uiModalTitle" style="margin:0 0 6px;font-size:16px;color:#12202c;">Konfirmasi</h3>
+    <div id="uiModalDesc" class="muted" style="margin-bottom:12px;"></div>
+    <input type="text" id="uiModalInput" class="hidden" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:14px;font-size:14px;">
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" class="btn btn-secondary btn-sm" id="uiModalCancel">Batal</button>
+      <button type="button" class="btn btn-primary btn-sm" id="uiModalOk">Simpan</button>
+    </div>
+  </div>
+</div>
 
 <script>
 const rp = n => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -1719,19 +1488,251 @@ function collectSurveyJson() {
   document.getElementById('surveyJsonInput').value = JSON.stringify(obj);
 }
 
+
+async function setUserTgId(id, username, current) {
+  const val = prompt(`Masukkan Telegram ID numerik untuk "${username}" (kosongkan untuk lepas):`, current);
+  if (val === null) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'set_telegram_id', id, telegram_id: val.trim() })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal menyimpan Telegram ID.'); return; }
+  loadUsers();
+}
+
+
+// === SAAS BILLING, KREDIT & QRIS TOP UP ===
+async function loadBilling() {
+  try {
+    const res = await fetch('api_billing.php?action=me&_=' + Date.now(), { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.user) return;
+    const u = data.user;
+    const credTxt = (u.role === 'admin') ? '∞ Admin' : (u.ai_credits + ' Kredit');
+    const hdr = document.getElementById('headerCredits');
+    if (hdr) hdr.textContent = credTxt;
+    const big = document.getElementById('myCreditsBig');
+    if (big) big.textContent = credTxt;
+    if (document.getElementById('profCompany')) document.getElementById('profCompany').value = u.company_name || '';
+    if (document.getElementById('profPhone')) document.getElementById('profPhone').value = u.company_phone || '';
+    if (document.getElementById('profAddr')) document.getElementById('profAddr').value = u.company_address || '';
+
+    const ob = document.getElementById('ordersListBody');
+    if (ob) {
+      ob.innerHTML = '';
+      (data.orders || []).forEach(o => {
+        const badgeCls = o.status === 'paid' ? 'badge-ok' : (o.status === 'rejected' ? 'badge-danger' : 'badge-warn');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${esc(o.order_code)}</code></td>
+          ${IS_ADMIN ? `<td>${esc(o.username || '')}</td>` : ''}
+          <td>${esc(o.package_name)}</td>
+          <td class="right"><strong>${rp(o.total_amount)}</strong></td>
+          <td><span class="badge ${badgeCls}">${esc(o.status)}</span></td>
+          ${IS_ADMIN ? `<td class="row-actions">${o.status === 'pending'
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="approveTopup(${o.id})">Approve</button>
+               <button type="button" class="btn btn-danger btn-sm" onclick="rejectTopup(${o.id})">Tolak</button>`
+            : '<span class="muted">Selesai</span>'}</td>` : ''}
+        `;
+        ob.appendChild(tr);
+      });
+      if (!(data.orders || []).length) {
+        ob.innerHTML = `<tr><td colspan="${IS_ADMIN ? 6 : 4}" class="muted">Belum ada order top up.</td></tr>`;
+      }
+    }
+    window._qrisUrl = data.qris_url || '';
+  } catch (e) {}
+}
+
+const pf = document.getElementById('profileForm');
+if (pf) {
+  pf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await fetch('api_billing.php', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'save_profile',
+        company_name: document.getElementById('profCompany').value.trim(),
+        company_phone: document.getElementById('profPhone').value.trim(),
+        company_address: document.getElementById('profAddr').value.trim()
+      })
+    });
+    const data = await res.json();
+    alert(data.message || data.error || 'Selesai');
+  });
+}
+
+const tf = document.getElementById('topupForm');
+if (tf) {
+  tf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await fetch('api_billing.php', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'create_topup',
+        package: document.getElementById('tuPackage').value,
+        note: document.getElementById('tuNote').value.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { alert(data.error || 'Gagal membuat order.'); return; }
+    const o = data.order;
+    const box = document.getElementById('qrisBox');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div><strong>Order ${esc(o.order_code)} dibuat!</strong></div>
+      <div>Transfer tepat sebesar <strong style="font-size:15px;">${rp(o.total_amount)}</strong> (termasuk kode unik ${o.unique_code}) ke QRIS ShopeePay di bawah:</div>
+      ${window._qrisUrl
+        ? `<div style="margin:8px 0;text-align:center;"><img src="${esc(window._qrisUrl)}" style="max-width:220px;border-radius:8px;border:1px solid #cbd5e1;" alt="QRIS"></div>`
+        : `<div class="muted" style="margin:6px 0;"><em>Admin belum mengunggah gambar <code>uploads/qris.png</code>.</em></div>`}
+      <div>Setelah bayar, hubungi admin dengan menyebutkan kode <strong>${esc(o.order_code)}</strong> agar kredit <strong>+${o.credits}</strong> langsung diaktifkan.</div>
+    `;
+    loadBilling();
+  });
+}
+
+async function approveTopup(order_id) {
+  if (!confirm('Setujui order ini dan tambahkan kredit ke user?')) return;
+  const res = await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'approve_topup', order_id })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal approve.'); return; }
+  loadBilling();
+  if (typeof loadUsers === 'function') loadUsers();
+}
+
+async function rejectTopup(order_id) {
+  if (!confirm('Tolak order ini?')) return;
+  await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'reject_topup', order_id })
+  });
+  loadBilling();
+}
+
+async function adjustCredits(user_id, username) {
+  const val = prompt(`Tambah/kurang kredit untuk "${username}" (contoh: 10 atau -2):`, '10');
+  if (val === null || val.trim() === '') return;
+  const delta = parseInt(val, 10);
+  if (isNaN(delta) || delta === 0) return;
+  const res = await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'adjust_credits', user_id, delta, reason: 'Manual admin' })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal update kredit.'); return; }
+  loadUsers();
+  loadBilling();
+}
+
+loadBilling();
+
+
+// === CUSTOM MODAL (kompatibel Telegram Mini App WebView) ===
+function openInputModal(title, desc, defaultVal, okText, isPassword) {
+  return new Promise(resolve => {
+    const m = document.getElementById('uiModal');
+    const inp = document.getElementById('uiModalInput');
+    document.getElementById('uiModalTitle').textContent = title;
+    document.getElementById('uiModalDesc').textContent = desc || '';
+    document.getElementById('uiModalOk').textContent = okText || 'Simpan';
+    inp.classList.remove('hidden');
+    inp.type = isPassword ? 'password' : 'text';
+    inp.value = defaultVal ?? '';
+    m.classList.remove('hidden');
+    setTimeout(() => inp.focus(), 50);
+
+    const done = val => {
+      m.classList.add('hidden');
+      okBtn.onclick = null; cancelBtn.onclick = null; inp.onkeydown = null;
+      resolve(val);
+    };
+    const okBtn = document.getElementById('uiModalOk');
+    const cancelBtn = document.getElementById('uiModalCancel');
+    okBtn.onclick = () => done(inp.value);
+    cancelBtn.onclick = () => done(null);
+    inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); if (e.key === 'Escape') done(null); };
+  });
+}
+
+function openConfirmModal(title, desc, okText) {
+  return new Promise(resolve => {
+    const m = document.getElementById('uiModal');
+    const inp = document.getElementById('uiModalInput');
+    document.getElementById('uiModalTitle').textContent = title;
+    document.getElementById('uiModalDesc').textContent = desc || '';
+    document.getElementById('uiModalOk').textContent = okText || 'Ya, Lanjut';
+    inp.classList.add('hidden');
+    m.classList.remove('hidden');
+
+    const done = val => {
+      m.classList.add('hidden');
+      okBtn.onclick = null; cancelBtn.onclick = null;
+      resolve(val);
+    };
+    const okBtn = document.getElementById('uiModalOk');
+    const cancelBtn = document.getElementById('uiModalCancel');
+    okBtn.onclick = () => done(true);
+    cancelBtn.onclick = () => done(false);
+  });
+}
+
+// Override user action handlers with modal (no native prompt/confirm)
+window.adjustCredits = async function(user_id, username) {
+  const val = await openInputModal('Tambah / Kurang Kredit', `User: ${username} (contoh: 10 atau -2)`, '10', 'Simpan', false);
+  if (val === null || val.trim() === '') return;
+  const delta = parseInt(val, 10);
+  if (isNaN(delta) || delta === 0) return;
+  const res = await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'adjust_credits', user_id, delta, reason: 'Manual admin' })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal update kredit.', 'Tutup'); return; }
+  loadUsers(); loadBilling();
+};
+
+window.setUserTgId = async function(id, username, current) {
+  const val = await openInputModal('Set Telegram ID', `Masukkan Telegram ID numerik untuk "${username}" (kosongkan untuk lepas):`, current || '', 'Simpan', false);
+  if (val === null) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'set_telegram_id', id, telegram_id: val.trim() })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal menyimpan Telegram ID.', 'Tutup'); return; }
+  loadUsers();
+};
+
+window.resetUserPass = async function(id, username) {
+  const new_password = await openInputModal('Reset Password', `Password baru untuk "${username}" (min. 6 karakter):`, '', 'Simpan', true);
+  if (!new_password) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'reset_password', id, new_password })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal reset password.', 'Tutup'); return; }
+  openConfirmModal('Berhasil', `Password untuk "${username}" berhasil direset.`, 'OK');
+};
+
+window.deleteUser = async function(id, username) {
+  const ok = await openConfirmModal('Hapus Akun', `Yakin ingin menghapus akun "${username}"?`, 'Hapus');
+  if (!ok) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'delete', id })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { openConfirmModal('Gagal', data.error || 'Gagal menghapus akun.', 'Tutup'); return; }
+  loadUsers();
+};
 </script>
 
-<!-- Modal Custom (pengganti prompt/confirm agar jalan mulus di Telegram Mini App) -->
-<div id="uiModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#fff;border-radius:12px;max-width:400px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
-    <h3 id="uiModalTitle" style="margin:0 0 6px;font-size:16px;color:#12202c;">Konfirmasi</h3>
-    <div id="uiModalDesc" class="muted" style="margin-bottom:12px;"></div>
-    <input type="text" id="uiModalInput" class="hidden" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:14px;font-size:14px;">
-    <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button type="button" class="btn btn-secondary btn-sm" id="uiModalCancel">Batal</button>
-      <button type="button" class="btn btn-primary btn-sm" id="uiModalOk">Simpan</button>
-    </div>
-  </div>
-</div>
+
 </body>
 </html>
