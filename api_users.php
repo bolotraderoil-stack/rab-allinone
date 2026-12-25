@@ -15,7 +15,7 @@ try {
         if (!$isAdmin) {
             json_response(['error' => 'Hanya admin yang bisa melihat daftar user.'], 403);
         }
-        $rows = $pdo->query('SELECT id, username, name, role, is_active, created_at FROM users ORDER BY id ASC')->fetchAll();
+        $rows = $pdo->query('SELECT id, username, name, role, is_active, telegram_id, ai_credits, created_at FROM users ORDER BY id ASC')->fetchAll();
         json_response(['users' => $rows]);
     }
 
@@ -59,8 +59,9 @@ try {
             json_response(['error' => 'Nama wajib diisi dan password minimal 6 karakter.'], 400);
         }
         $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $pdo->prepare('INSERT INTO users (username, name, role, password_hash, is_active) VALUES (?, ?, ?, ?, 1)');
-        $stmt->execute([$username, $name, $role, $hash]);
+        $tgId = !empty($body['telegram_id']) ? (int)$body['telegram_id'] : null;
+        $stmt = $pdo->prepare('INSERT INTO users (username, name, role, password_hash, is_active, telegram_id) VALUES (?, ?, ?, ?, 1, ?)');
+        $stmt->execute([$username, $name, $role, $hash, $tgId]);
         json_response(['ok' => true]);
     }
 
@@ -94,6 +95,16 @@ try {
         }
         $stmt = $pdo->prepare('DELETE FROM users WHERE id = ?');
         $stmt->execute([$id]);
+        json_response(['ok' => true]);
+    }
+
+
+    if ($method === 'POST' && $action === 'set_telegram_id') {
+        $id = (int) ($body['id'] ?? 0);
+        $rawTg = trim((string)($body['telegram_id'] ?? ''));
+        $tgId = $rawTg === '' ? null : (int)$rawTg;
+        $stmt = $pdo->prepare('UPDATE users SET telegram_id = ? WHERE id = ?');
+        $stmt->execute([$tgId, $id]);
         json_response(['ok' => true]);
     }
 

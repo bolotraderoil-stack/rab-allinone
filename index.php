@@ -199,6 +199,150 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
       .card { border: none; padding: 0; }
     }
   </style>
+  <script src="https://telegram.org/js/telegram-web-app.js">
+async function setUserTgId(id, username, current) {
+  const val = prompt(`Masukkan Telegram ID numerik untuk "${username}" (kosongkan untuk lepas):`, current);
+  if (val === null) return;
+  const res = await fetch('api_users.php', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'set_telegram_id', id, telegram_id: val.trim() })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal menyimpan Telegram ID.'); return; }
+  loadUsers();
+}
+
+
+// === SAAS BILLING, KREDIT & QRIS TOP UP ===
+async function loadBilling() {
+  try {
+    const res = await fetch('api_billing.php?action=me&_=' + Date.now(), { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok || !data.user) return;
+    const u = data.user;
+    const credTxt = (u.role === 'admin') ? '∞ Admin' : (u.ai_credits + ' Kredit');
+    const hdr = document.getElementById('headerCredits');
+    if (hdr) hdr.textContent = credTxt;
+    const big = document.getElementById('myCreditsBig');
+    if (big) big.textContent = credTxt;
+    if (document.getElementById('profCompany')) document.getElementById('profCompany').value = u.company_name || '';
+    if (document.getElementById('profPhone')) document.getElementById('profPhone').value = u.company_phone || '';
+    if (document.getElementById('profAddr')) document.getElementById('profAddr').value = u.company_address || '';
+
+    const ob = document.getElementById('ordersListBody');
+    if (ob) {
+      ob.innerHTML = '';
+      (data.orders || []).forEach(o => {
+        const badgeCls = o.status === 'paid' ? 'badge-ok' : (o.status === 'rejected' ? 'badge-danger' : 'badge-warn');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${esc(o.order_code)}</code></td>
+          ${IS_ADMIN ? `<td>${esc(o.username || '')}</td>` : ''}
+          <td>${esc(o.package_name)}</td>
+          <td class="right"><strong>${rp(o.total_amount)}</strong></td>
+          <td><span class="badge ${badgeCls}">${esc(o.status)}</span></td>
+          ${IS_ADMIN ? `<td class="row-actions">${o.status === 'pending'
+            ? `<button type="button" class="btn btn-primary btn-sm" onclick="approveTopup(${o.id})">Approve</button>
+               <button type="button" class="btn btn-danger btn-sm" onclick="rejectTopup(${o.id})">Tolak</button>`
+            : '<span class="muted">Selesai</span>'}</td>` : ''}
+        `;
+        ob.appendChild(tr);
+      });
+      if (!(data.orders || []).length) {
+        ob.innerHTML = `<tr><td colspan="${IS_ADMIN ? 6 : 4}" class="muted">Belum ada order top up.</td></tr>`;
+      }
+    }
+    window._qrisUrl = data.qris_url || '';
+  } catch (e) {}
+}
+
+const pf = document.getElementById('profileForm');
+if (pf) {
+  pf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await fetch('api_billing.php', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'save_profile',
+        company_name: document.getElementById('profCompany').value.trim(),
+        company_phone: document.getElementById('profPhone').value.trim(),
+        company_address: document.getElementById('profAddr').value.trim()
+      })
+    });
+    const data = await res.json();
+    alert(data.message || data.error || 'Selesai');
+  });
+}
+
+const tf = document.getElementById('topupForm');
+if (tf) {
+  tf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await fetch('api_billing.php', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        action: 'create_topup',
+        package: document.getElementById('tuPackage').value,
+        note: document.getElementById('tuNote').value.trim()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { alert(data.error || 'Gagal membuat order.'); return; }
+    const o = data.order;
+    const box = document.getElementById('qrisBox');
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div><strong>Order ${esc(o.order_code)} dibuat!</strong></div>
+      <div>Transfer tepat sebesar <strong style="font-size:15px;">${rp(o.total_amount)}</strong> (termasuk kode unik ${o.unique_code}) ke QRIS ShopeePay di bawah:</div>
+      ${window._qrisUrl
+        ? `<div style="margin:8px 0;text-align:center;"><img src="${esc(window._qrisUrl)}" style="max-width:220px;border-radius:8px;border:1px solid #cbd5e1;" alt="QRIS"></div>`
+        : `<div class="muted" style="margin:6px 0;"><em>Admin belum mengunggah gambar <code>uploads/qris.png</code>.</em></div>`}
+      <div>Setelah bayar, hubungi admin dengan menyebutkan kode <strong>${esc(o.order_code)}</strong> agar kredit <strong>+${o.credits}</strong> langsung diaktifkan.</div>
+    `;
+    loadBilling();
+  });
+}
+
+async function approveTopup(order_id) {
+  if (!confirm('Setujui order ini dan tambahkan kredit ke user?')) return;
+  const res = await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'approve_topup', order_id })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal approve.'); return; }
+  loadBilling();
+  if (typeof loadUsers === 'function') loadUsers();
+}
+
+async function rejectTopup(order_id) {
+  if (!confirm('Tolak order ini?')) return;
+  await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'reject_topup', order_id })
+  });
+  loadBilling();
+}
+
+async function adjustCredits(user_id, username) {
+  const val = prompt(`Tambah/kurang kredit untuk "${username}" (contoh: 10 atau -2):`, '10');
+  if (val === null || val.trim() === '') return;
+  const delta = parseInt(val, 10);
+  if (isNaN(delta) || delta === 0) return;
+  const res = await fetch('api_billing.php', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ action: 'adjust_credits', user_id, delta, reason: 'Manual admin' })
+  });
+  const data = await res.json();
+  if (!res.ok || data.error) { alert(data.error || 'Gagal update kredit.'); return; }
+  loadUsers();
+  loadBilling();
+}
+
+loadBilling();
+
+</script>
 </head>
 <body>
 
@@ -213,6 +357,7 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
     <button data-tab="materials">Master Harga</button>
     <button data-tab="labor">Master Upah</button>
     <button data-tab="users">Akun</button>
+    <span id="headerCredits" style="background:#0f766e;color:#fff;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:99px;align-self:center;">...</span>
     <span style="color:#9db0c2;font-size:12px;align-self:center;margin:0 4px;"><?= htmlspecialchars($me["name"] ?? "User", ENT_QUOTES, "UTF-8") ?></span>
     <a href="logout.php" style="color:#fecaca;border:1px solid #7f1d1d;padding:7px 12px;border-radius:7px;text-decoration:none;font-size:13px;font-weight:600;">Keluar</a>
   </nav>
@@ -232,6 +377,9 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
               <img id="imagePreview" class="hidden" alt="Preview">
               <input type="file" id="imageInput" name="image" accept="image/jpeg,image/png,image/webp" class="hidden">
             </label>
+            <label style="margin-top:10px;">Upload Data 3D (CSV SketchUp/3ds Max atau PDF Gambar Kerja)</label>
+            <input type="file" id="cadFileInput" name="cad_file" accept=".csv,.pdf" style="padding:6px;font-size:12px;">
+            <div class="muted" style="font-size:11px;margin-top:2px;">SketchUp: <em>File → Generate Report (.csv)</em> • 3ds Max: <em>export_rab_3dsmax.ms (.csv)</em></div>
           </div>
           <div>
             <label>Jenis Pekerjaan</label>
@@ -257,6 +405,20 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
             <input type="text" name="notes" id="notes" placeholder="Contoh: Ada bongkaran dinding lama, bandingkan harian vs borongan">
           </div>
         </div>
+        <div id="surveyBox" style="margin-top:12px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;">
+          <div style="font-size:12px;font-weight:700;color:var(--accent-dark);margin-bottom:8px;">Pra-Input Survei Cepat (Bantu AI Hitung Volume Akurat)</div>
+          <div id="surveyFields" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;"></div>
+          <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:14px;font-size:12px;align-items:center;">
+            <strong style="color:#334155;">Checklist Biaya Siluman:</strong>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="sewa_alat"> Sewa Alat (molen/perancah/bobok)</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="ongkir_langsir"> Ongkir / Langsir</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="proteksi_debu"> Terpal / Proteksi Debu</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="buang_puing"> Buang Puing</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="listrik_air"> Listrik &amp; Air Kerja</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;margin:0;cursor:pointer;"><input type="checkbox" class="hc-chk" value="k3_apd"> K3 / APD Dasar</label>
+          </div>
+          <input type="hidden" name="survey_json" id="surveyJsonInput">
+        </div>
         <div style="margin-top:14px; display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
           <button type="submit" class="btn btn-primary" id="btnAnalyze">Analisis dengan AI</button>
           <span id="analyzeStatus" class="loading hidden">Sedang menganalisis &amp; memecah kebutuhan...</span>
@@ -280,15 +442,23 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
             <input type="number" step="0.5" min="0.5" id="resCalendarDays">
           </div>
           <div style="width:120px;">
-            <label>Overhead (%)</label>
+            <label>Tak Terduga (%)</label>
+            <input type="number" step="0.5" min="0" value="5" id="resContingency">
+          </div>
+          <div style="width:125px;">
+            <label>OH &amp; Profit (%)</label>
             <input type="number" step="0.5" min="0" value="0" id="resOverhead">
+          </div>
+          <div style="width:95px;">
+            <label>PPN (%)</label>
+            <input type="number" step="0.5" min="0" value="0" id="resPpn">
           </div>
         </div>
 
         <div class="summary-strip">
           <div class="kpi"><span>Total Material</span><strong id="kpiMaterial">Rp 0</strong></div>
           <div class="kpi"><span>Total Upah / Borongan</span><strong id="kpiLabor">Rp 0</strong></div>
-          <div class="kpi"><span>Overhead / Cadangan</span><strong id="kpiOverhead">Rp 0</strong></div>
+          <div class="kpi"><span>Cadangan + OH + PPN</span><strong id="kpiOverhead">Rp 0</strong></div>
           <div class="kpi"><span>Estimasi Grand Total</span><strong id="kpiGrand">Rp 0</strong></div>
         </div>
 
@@ -382,6 +552,16 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
           </table>
         </div>
 
+        <div class="grid" style="margin-top:14px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;">
+          <div>
+            <label>Skema Pembayaran / Termin (tampil di PDF)</label>
+            <input type="text" id="resPaymentTerms" value="DP 30% • Progres 40% • Pelunasan 30%">
+          </div>
+          <div>
+            <label>Asumsi / Tidak Termasuk / Exclude (1 baris per poin)</label>
+            <textarea id="resExclusions" style="min-height:54px;" placeholder="Tidak termasuk izin lingkungan/PBG atau pekerjaan tambah di luar gambar"></textarea>
+          </div>
+        </div>
         <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" onclick="saveProject()">Simpan ke Proyek &amp; Daftar Belanja</button>
           <button type="button" class="btn btn-secondary no-print" onclick="window.print()">Cetak Draft</button>
@@ -560,6 +740,58 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
 
   <!-- TAB 5: AKUN & KELOLA USER -->
   <section id="tab-users" class="tab-panel">
+    <div class="grid" style="align-items:start;">
+      <div class="card">
+        <h2>Profil / Kop Surat PDF Usaha</h2>
+        <form id="profileForm" class="grid" style="grid-template-columns:1fr;">
+          <div><label>Nama Usaha / Kontraktor (tampil di header PDF)</label><input type="text" id="profCompany" placeholder="Contoh: Bengkel Las & Konstruksi Jaya"></div>
+          <div><label>No. HP / WhatsApp</label><input type="text" id="profPhone" placeholder="Contoh: 0812-xxxx-xxxx"></div>
+          <div><label>Alamat Usaha</label><input type="text" id="profAddr" placeholder="Kota / Kecamatan"></div>
+          <div><button type="submit" class="btn btn-primary">Simpan Kop PDF</button></div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Saldo &amp; Top Up Kredit AI (QRIS ShopeePay)</h2>
+        <div class="kpi" style="margin-bottom:10px;">
+          <span>Saldo Kredit AI Saat Ini</span>
+          <strong id="myCreditsBig">0 Kredit</strong>
+        </div>
+        <form id="topupForm" class="grid" style="grid-template-columns:1fr;">
+          <div>
+            <label>Pilih Paket Kredit</label>
+            <select id="tuPackage">
+              <option value="starter">Paket Starter — 10 Kredit AI (Rp 25.000)</option>
+              <option value="pro">Paket Pro — 30 Kredit AI (Rp 55.000)</option>
+              <option value="bisnis">Paket Bisnis — 80 Kredit AI (Rp 120.000)</option>
+            </select>
+          </div>
+          <div><label>Catatan / No. WA untuk konfirmasi</label><input type="text" id="tuNote" placeholder="Opsional"></div>
+          <div><button type="submit" class="btn btn-primary">Buat Order Top Up QRIS</button></div>
+        </form>
+        <div id="qrisBox" class="hidden" style="margin-top:12px;padding:10px;border:1px solid var(--warn-border);background:var(--warn-bg);border-radius:8px;font-size:12.5px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Riwayat Order Top Up QRIS</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kode</th>
+              <?php if ($isAdmin): ?><th>User</th><?php endif; ?>
+              <th>Paket</th>
+              <th class="right">Nominal Transfer</th>
+              <th>Status</th>
+              <?php if ($isAdmin): ?><th>Aksi Admin</th><?php endif; ?>
+            </tr>
+          </thead>
+          <tbody id="ordersListBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="card" style="max-width:520px;">
       <h2>Ganti Password Saya</h2>
       <form id="changePassForm" class="grid" style="grid-template-columns:1fr;">
@@ -584,6 +816,7 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
           </select>
         </div>
         <div><label>Password Awal (min. 6 karakter)</label><input type="password" id="nuPass" required minlength="6"></div>
+        <div><label>Telegram ID (opsional, untuk Mini App)</label><input type="text" id="nuTgId" placeholder="Contoh: 123456789"></div>
         <div style="display:flex;align-items:flex-end;">
           <button type="submit" class="btn btn-primary">Buat Akun</button>
         </div>
@@ -602,6 +835,8 @@ $isAdmin = (($me['role'] ?? '') === 'admin');
               <th>Username</th>
               <th>Nama</th>
               <th>Role</th>
+              <th>Telegram ID</th>
+              <th>Kredit AI</th>
               <th>Status</th>
               <th>Aksi</th>
             </tr>
@@ -648,7 +883,7 @@ document.querySelectorAll('nav button').forEach(btn => {
     if (tab === 'projects') loadProjects();
     if (tab === 'materials') loadMasterMaterials();
     if (tab === 'labor') loadMasterLabor();
-    if (tab === 'users' && typeof loadUsers === 'function') loadUsers();
+    if (tab === 'users') { loadBilling(); if (typeof loadUsers === 'function') loadUsers(); }
   });
 });
 
@@ -673,6 +908,7 @@ document.getElementById('estimateForm').addEventListener('submit', async e => {
   status.classList.remove('hidden');
 
   try {
+    collectSurveyJson();
     const fd = new FormData(e.target);
     const res = await fetch('api_analyze.php', { method: 'POST', body: fd });
     const data = await res.json();
@@ -682,6 +918,7 @@ document.getElementById('estimateForm').addEventListener('submit', async e => {
     }
     currentDraft = data;
     renderDraft();
+    if (typeof loadBilling === 'function') loadBilling();
   } catch (err) {
     alert('Gagal terhubung ke server: ' + err.message);
   } finally {
@@ -698,6 +935,8 @@ function renderDraft() {
   document.getElementById('cmpVolume').value = currentDraft.primary_volume_suggestion || 1;
   document.getElementById('cmpUnit').value = currentDraft.primary_unit_suggestion || "m'";
   document.getElementById('resExplanation').textContent = currentDraft.technical_explanation || '-';
+  const exs = currentDraft.suggested_exclusions || [];
+  if (exs.length) document.getElementById('resExclusions').value = exs.join('\n');
 
   const warns = currentDraft.field_warnings || [];
   document.getElementById('resWarnings').innerHTML = warns.length
@@ -855,7 +1094,7 @@ function removeLabor(i) {
   recalcTotals();
 }
 
-['resOverhead', 'cmpVolume', 'cmpUnit', 'cmpMode', 'cmpContractorRate'].forEach(id => {
+['resOverhead', 'resContingency', 'resPpn', 'cmpVolume', 'cmpUnit', 'cmpMode', 'cmpContractorRate'].forEach(id => {
   document.getElementById(id).addEventListener('input', recalcTotals);
   document.getElementById(id).addEventListener('change', recalcTotals);
 });
@@ -863,13 +1102,18 @@ function removeLabor(i) {
 function recalcTotals() {
   const mat = currentDraft.components.reduce((s, c) => s + Number(c.subtotal || 0), 0);
   const lab = currentDraft.labor_plan.reduce((s, l) => s + Number(l.subtotal || 0), 0);
+  const direct = mat + lab;
+  const ctgPct = Number(document.getElementById('resContingency').value || 0);
+  const ctg = direct * (ctgPct / 100);
   const ovPct = Number(document.getElementById('resOverhead').value || 0);
-  const ov = (mat + lab) * (ovPct / 100);
-  const grand = mat + lab + ov;
+  const ov = (direct + ctg) * (ovPct / 100);
+  const ppnPct = Number(document.getElementById('resPpn').value || 0);
+  const ppn = (direct + ctg + ov) * (ppnPct / 100);
+  const grand = direct + ctg + ov + ppn;
 
   document.getElementById('kpiMaterial').textContent = rp(mat);
   document.getElementById('kpiLabor').textContent = rp(lab);
-  document.getElementById('kpiOverhead').textContent = rp(ov);
+  document.getElementById('kpiOverhead').textContent = rp(ctg + ov + ppn);
   document.getElementById('kpiGrand').textContent = rp(grand);
 
   const vol = Math.max(0.01, Number(document.getElementById('cmpVolume').value || 1));
@@ -911,6 +1155,11 @@ async function saveProject() {
     field_warnings: currentDraft.field_warnings,
     estimated_days: Number(document.getElementById('resCalendarDays').value || 0),
     overhead_percent: Number(document.getElementById('resOverhead').value || 0),
+    contingency_percent: Number(document.getElementById('resContingency').value || 0),
+    ppn_percent: Number(document.getElementById('resPpn').value || 0),
+    payment_terms: document.getElementById('resPaymentTerms').value,
+    exclusions: document.getElementById('resExclusions').value,
+    survey_json: currentDraft.survey_json || document.getElementById('surveyJsonInput').value,
     primary_volume: Number(document.getElementById('cmpVolume').value || 1),
     primary_unit: document.getElementById('cmpUnit').value || "m'",
     labor_pricing_mode: document.getElementById('cmpMode').value || 'harian',
@@ -1171,6 +1420,7 @@ async function delMaster(type, id) {
 
 // === AKUN & KELOLA USER ===
 const cpForm = document.getElementById('changePassForm');
+if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) { window.Telegram.WebApp.ready(); window.Telegram.WebApp.expand(); }
 if (cpForm) {
   cpForm.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1219,8 +1469,12 @@ async function loadUsers() {
         <td><strong>${esc(u.username)}</strong>${isSelf ? ' <span class="badge badge-info">Anda</span>' : ''}</td>
         <td>${esc(u.name)}</td>
         <td><span class="badge ${u.role === 'admin' ? 'badge-ok' : 'badge-info'}">${esc(u.role)}</span></td>
+        <td>${u.telegram_id ? '<code>' + esc(u.telegram_id) + '</code>' : '<span class="muted">-</span>'}</td>
+        <td><strong>${u.ai_credits ?? 0}</strong></td>
         <td>${Number(u.is_active) === 1 ? '<span class="badge badge-ok">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>'}</td>
         <td class="row-actions">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="adjustCredits(${u.id}, '${esc(u.username)}')">+Kredit</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="setUserTgId(${u.id}, '${esc(u.username)}', '${esc(u.telegram_id || '')}')">Set TG ID</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="resetUserPass(${u.id}, '${esc(u.username)}')">Reset Password</button>
           ${!isSelf ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleUserActive(${u.id}, ${Number(u.is_active) === 1 ? 0 : 1})">${Number(u.is_active) === 1 ? 'Nonaktifkan' : 'Aktifkan'}</button>` : ''}
           ${!isSelf ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${esc(u.username)}')">Hapus</button>` : ''}
@@ -1242,7 +1496,8 @@ if (addUserForm) {
       username: document.getElementById('nuUsername').value.trim().toLowerCase(),
       name: document.getElementById('nuName').value.trim(),
       role: document.getElementById('nuRole').value,
-      password: document.getElementById('nuPass').value
+      password: document.getElementById('nuPass').value,
+      telegram_id: document.getElementById('nuTgId') ? document.getElementById('nuTgId').value.trim() : ''
     };
     try {
       const res = await fetch('api_users.php', {
@@ -1295,6 +1550,72 @@ async function deleteUser(id, username) {
   const data = await res.json();
   if (!res.ok || data.error) { alert(data.error || 'Gagal menghapus akun.'); return; }
   loadUsers();
+}
+
+
+// === PRA-INPUT SURVEI DINAMIS ===
+const SURVEY_TEMPLATES = {
+  partisi_plafon: [
+    ['panjang_m', 'Panjang (m)', 'number'], ['lebar_m', 'Lebar (m)', 'number'], ['tinggi_m', 'Tinggi (m)', 'number'],
+    ['jml_pintu', 'Jml Pintu', 'number'], ['jml_jendela', 'Jml Jendela', 'number'],
+    ['sisi', 'Sisi (1 sisi / 2 sisi)', 'text'], ['ada_plafon', 'Ada Plafon? (ya/tidak)', 'text']
+  ],
+  sipil_baru: [
+    ['panjang_m', 'Panjang (m)', 'number'], ['lebar_m', 'Lebar (m)', 'number'], ['tinggi_m', 'Tinggi (m)', 'number'],
+    ['jml_pintu', 'Jml Pintu', 'number'], ['jml_jendela', 'Jml Jendela', 'number'], ['lantai', 'Jml Lantai', 'number']
+  ],
+  wc_sanitasi: [
+    ['panjang_m', 'Panjang WC (m)', 'number'], ['lebar_m', 'Lebar WC (m)', 'number'], ['tinggi_m', 'Tinggi Ruang (m)', 'number'],
+    ['tinggi_keramik_m', 'Tinggi Keramik Dinding (m)', 'number'], ['kloset', 'Kloset (jongkok/duduk)', 'text'],
+    ['waterproofing', 'Waterproofing? (ya/tidak)', 'text']
+  ],
+  pagar: [
+    ['panjang_m_lari', "Panjang (m')", 'number'], ['tinggi_m', 'Tinggi Pagar (m)', 'number'],
+    ['model_pagar', 'Model (tetap/dorong/lipat)', 'text'], ['finishing_cat', 'Cat (kuas/spray)', 'text']
+  ],
+  fabrikasi: [
+    ['panjang_cm', 'Panjang (cm)', 'number'], ['lebar_cm', 'Lebar (cm)', 'number'], ['tinggi_cm', 'Tinggi (cm)', 'number'],
+    ['beban_kg', 'Est. Beban (kg)', 'number'], ['lokasi', 'Indoor / Outdoor', 'text']
+  ],
+  bongkaran: [
+    ['luas_bongkar_m2', 'Area Bongkar (m²)', 'number'], ['jenis_material', 'Material (bata/beton/plafon)', 'text'],
+    ['akses_buang_puing', 'Akses Puing (dekat/jauh/lt atas)', 'text']
+  ],
+  renovasi: [
+    ['panjang_m', 'Panjang (m)', 'number'], ['lebar_m', 'Lebar (m)', 'number'], ['tinggi_m', 'Tinggi (m)', 'number'],
+    ['ada_bongkaran', 'Ada Bongkaran? (ya/tidak)', 'text'], ['akses_lokasi', 'Akses (mudah/gang sempit/lt atas)', 'text']
+  ],
+  mep_listrik: [
+    ['jml_titik_lampu', 'Titik Lampu', 'number'], ['jml_stop_kontak', 'Stop Kontak', 'number'],
+    ['panjang_kabel_m', 'Est. Jalur Kabel (m)', 'number']
+  ],
+  multi: [
+    ['panjang_m', 'Panjang (m)', 'number'], ['lebar_m', 'Lebar (m)', 'number'], ['tinggi_m', 'Tinggi (m)', 'number'],
+    ['jml_pintu_jendela', 'Jml Bukaan Pintu/Jendela', 'number'], ['akses_lokasi', 'Akses Kerja', 'text']
+  ]
+};
+
+function renderSurveyFields() {
+  const wt = document.getElementById('workType').value;
+  const wrap = document.getElementById('surveyFields');
+  const fields = SURVEY_TEMPLATES[wt] || SURVEY_TEMPLATES.multi;
+  wrap.innerHTML = fields.map(([key, label, type]) =>
+    `<div><label>${esc(label)}</label><input type="${type}" step="0.1" class="sv-inp" data-key="${esc(key)}" placeholder="-"></div>`
+  ).join('');
+}
+document.getElementById('workType').addEventListener('change', renderSurveyFields);
+renderSurveyFields();
+
+function collectSurveyJson() {
+  const obj = {};
+  document.querySelectorAll('.sv-inp').forEach(el => {
+    const v = el.value.trim();
+    if (v !== '') obj[el.dataset.key] = v;
+  });
+  document.querySelectorAll('.hc-chk:checked').forEach(el => {
+    obj[el.value] = true;
+  });
+  document.getElementById('surveyJsonInput').value = JSON.stringify(obj);
 }
 
 </script>

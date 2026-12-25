@@ -97,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       margin-bottom: 14px;
     }
   </style>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
   <div class="box">
@@ -107,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="err"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
+    <div id="tgMsg" style="display:none;background:#e0f2fe;color:#075985;border:1px solid #bae6fd;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:14px;"></div>
     <form method="post" autocomplete="on">
       <label for="username">Username</label>
       <input type="text" id="username" name="username" required autofocus placeholder="admin">
@@ -117,5 +119,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <button type="submit">Masuk</button>
     </form>
   </div>
+<script>
+(async function() {
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg || !tg.initData) return;
+  try {
+    tg.ready();
+    tg.expand();
+    const box = document.getElementById('tgMsg');
+    box.style.display = 'block';
+    box.textContent = 'Memverifikasi akun Telegram...';
+    const res = await fetch('api_tg_auth.php', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ initData: tg.initData })
+    });
+    const data = await res.json();
+    if (res.ok && data.ok) {
+      window.location.replace('index.php');
+    } else {
+      box.style.background = '#fff8e6';
+      box.style.color = '#855a07';
+      box.style.borderColor = '#f0c36d';
+      box.textContent = data.error || 'Auto-login Telegram gagal. Silakan login manual.';
+    }
+  } catch (e) {
+    // Biarkan form login manual tetap bisa dipakai
+  }
+})();
+</script>
 </body>
 </html>

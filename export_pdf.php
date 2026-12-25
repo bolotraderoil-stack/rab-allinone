@@ -29,6 +29,21 @@ $aStmt->execute([$id]);
 $attachments = $aStmt->fetchAll();
 
 $me = current_user();
+$isAdmin = (($me['role'] ?? '') === 'admin');
+if (!$isAdmin && (int)($project['user_id'] ?? 0) !== (int)($me['id'] ?? 0)) {
+    http_response_code(403);
+    echo 'Akses ditolak: bukan proyek Anda.';
+    exit;
+}
+$owner = ['company_name' => '', 'company_phone' => '', 'company_address' => ''];
+if (!empty($project['user_id'])) {
+    $owS = db()->prepare('SELECT company_name, company_phone, company_address FROM users WHERE id = ? LIMIT 1');
+    $owS->execute([(int)$project['user_id']]);
+    $owRow = $owS->fetch();
+    if ($owRow) $owner = $owRow;
+}
+$brandTitle = trim((string)($owner['company_name'] ?? '')) ?: 'RAB Teknik All-in-One';
+$brandSub = trim(implode(' • ', array_filter([trim((string)($owner['company_address'] ?? '')), trim((string)($owner['company_phone'] ?? ''))]))) ?: 'Sipil • Renovasi • Bongkaran • Partisi/Plafon • WC/Sanitasi • Pagar • Fabrikasi';
 
 function rp(float $n): string {
     return 'Rp ' . number_format(round($n), 0, ',', '.');
@@ -74,9 +89,17 @@ foreach ($labor as $l) {
     $labTotal += (float) $l['subtotal_estimate'];
 }
 
+$directCost = $matTotal + $labTotal;
+$ctgPct = (float) ($project['contingency_percent'] ?? 0);
+$ctgAmt = $directCost * ($ctgPct / 100.0);
 $ovPct = (float) ($project['overhead_percent'] ?? 0);
-$ovAmt = ($matTotal + $labTotal) * ($ovPct / 100.0);
-$grand = $matTotal + $labTotal + $ovAmt;
+$ovAmt = ($directCost + $ctgAmt) * ($ovPct / 100.0);
+$subBeforeTax = $directCost + $ctgAmt + $ovAmt;
+$ppnPct = (float) ($project['ppn_percent'] ?? 0);
+$ppnAmt = $subBeforeTax * ($ppnPct / 100.0);
+$grand = $subBeforeTax + $ppnAmt;
+$paymentTerms = trim((string)($project['payment_terms'] ?? 'DP 30% • Progres 40% • Pelunasan 30%'));
+$exclusionsList = array_filter(array_map('trim', explode("\n", (string)($project['exclusions'] ?? ''))));
 
 $vol = (float) ($project['primary_volume'] ?? 0);
 $unit = $project['primary_unit'] ?: "m'";
@@ -323,8 +346,8 @@ $warnings = array_filter(array_map('trim', explode("\n", (string)($project['ai_w
 <div class="page">
   <div class="doc-header">
     <div class="brand">
-      <h1>RAB Teknik All-in-One</h1>
-      <p>Sipil • Renovasi • Bongkaran • Partisi/Plafon • WC/Sanitasi • Pagar • Fabrikasi</p>
+      <h1><?= h($brandTitle) ?></h1>
+      <p><?= h($brandSub) ?></p>
     </div>
     <div class="doc-meta">
       <div class="doc-badge"><?= $mode === 'belanja' ? 'DAFTAR BELANJA TOKO' : 'RENCANA ANGGARAN BIAYA' ?></div>
@@ -350,8 +373,8 @@ $warnings = array_filter(array_map('trim', explode("\n", (string)($project['ai_w
     <div class="kpi-row">
       <div class="kpi"><div class="k">Total Material</div><div class="v"><?= rp($matTotal) ?></div></div>
       <div class="kpi"><div class="k">Upah / Borongan</div><div class="v"><?= rp($labTotal) ?></div></div>
-      <div class="kpi"><div class="k">Overhead (<?= h($ovPct) ?>%)</div><div class="v"><?= rp($ovAmt) ?></div></div>
-      <div class="kpi grand"><div class="k">Estimasi Grand Total</div><div class="v"><?= rp($grand) ?></div></div>
+      <div class="kpi"><div class="k">Tak Terduga / OH (<?= h($ctgPct + $ovPct) ?>%)</div><div class="v"><?= rp($ctgAmt + $ovAmt) ?></div></div>
+      <div class="kpi grand"><div class="k">Grand Total<?= $ppnPct > 0 ? ' (incl. PPN ' . h($ppnPct) . '%)' : '' ?></div><div class="v"><?= rp($grand) ?></div></div>
     </div>
 
     <?php if ($vol > 0): ?>
@@ -485,6 +508,17 @@ $warnings = array_filter(array_map('trim', explode("\n", (string)($project['ai_w
         <?php endforeach; ?>
       </div>
     <?php endif; ?>
+
+    <div class="notes-box" style="margin-top:10px;border-left-color:#12202c;">
+      <div><strong>Skema Pembayaran / Termin:</strong> <?= h($paymentTerms) ?></div>
+      <?php if (!empty($exclusionsList)): ?>
+        <div style="margin-top:5px;"><strong>Asumsi &amp; Tidak Termasuk (Exclude):</strong></div>
+        <ul><?php foreach ($exclusionsList as $ex): ?><li><?= h($ex) ?></li><?php endforeach; ?></ul>
+      <?php endif; ?>
+      <div style="margin-top:5px;color:#475569;font-size:9.8px;">
+        Biaya Langsung: <?= rp($directCost) ?> • Cadangan Tak Terduga (<?= h($ctgPct) ?>%): <?= rp($ctgAmt) ?> • Overhead &amp; Profit (<?= h($ovPct) ?>%): <?= rp($ovAmt) ?><?= $ppnPct > 0 ? ' • PPN (' . h($ppnPct) . '%): ' . rp($ppnAmt) : '' ?>
+      </div>
+    </div>
 
     <div class="signatures">
       <div>

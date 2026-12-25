@@ -2,6 +2,18 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
 require_login_api();
+
+$me = current_user();
+$isAdmin = (($me['role'] ?? '') === 'admin');
+$meId = (int) ($me['id'] ?? 0);
+if (!$isAdmin) {
+    $cStmt = db()->prepare('SELECT ai_credits FROM users WHERE id = ? LIMIT 1');
+    $cStmt->execute([$meId]);
+    $curCred = (int) $cStmt->fetchColumn();
+    if ($curCred <= 0) {
+        json_response(['error' => 'Kredit AI kamu habis (0). Silakan buka tab Akun → Top Up Kredit via QRIS untuk melanjutkan.'], 402);
+    }
+}
 require_once __DIR__ . '/prompt.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -12,8 +24,10 @@ $workType = trim($_POST['work_type'] ?? 'multi');
 $dimensions = trim($_POST['dimensions'] ?? '');
 $materialsNote = trim($_POST['materials_note'] ?? '');
 $userNotes = trim($_POST['notes'] ?? '');
+$surveyRaw = trim($_POST['survey_json'] ?? '');
+$surveyData = $surveyRaw !== '' ? (json_decode($surveyRaw, true) ?: []) : [];
 
-if ($dimensions === '' && $materialsNote === '' && $userNotes === '' && empty($_FILES['image']['name'])) {
+if ($dimensions === '' && $materialsNote === '' && $userNotes === '' && empty($_FILES['image']['name']) && empty($_FILES['cad_file']['name'])) {
     json_response(['error' => 'Minimal isi deskripsi/dimensi atau unggah gambar terlebih dahulu.'], 400);
 }
 
@@ -50,6 +64,37 @@ if (!empty($_FILES['image']['tmp_name']) && is_uploaded_file($_FILES['image']['t
     $imageBase64 = base64_encode(file_get_contents($dest));
 }
 
+
+// 1b. Proses upload data 3D opsional: .csv (SketchUp/3ds Max) atau .pdf (Gambar Kerja)
+$cadCsvText = '';
+$cadPdfBase64 = null;
+$cadFileName = '';
+if (!empty($_FILES['cad_file']['tmp_name']) && is_uploaded_file($_FILES['cad_file']['tmp_name'])) {
+    $cf = $_FILES['cad_file'];
+    if ($cf['error'] !== UPLOAD_ERR_OK) {
+        json_response(['error' => 'Gagal mengunggah file 3D/CAD. Kode error: ' . $cf['error']], 400);
+    }
+    if ($cf['size'] > 10 * 1024 * 1024) {
+        json_response(['error' => 'Ukuran file CSV/PDF maksimal 10 MB.'], 400);
+    }
+    $ext = strtolower(pathinfo($cf['name'], PATHINFO_EXTENSION));
+    $cadFileName = basename($cf['name']);
+    if (in_array($ext, ['csv', 'txt'], true)) {
+        $rawLines = file($cf['tmp_name'], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        $cleanLines = array_slice($rawLines, 0, 250);
+        $cadCsvText = implode("\n", $cleanLines);
+    } elseif ($ext === 'pdf') {
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $pdfMime = $finfo->file($cf['tmp_name']);
+        if ($pdfMime !== 'application/pdf') {
+            json_response(['error' => 'File PDF tidak valid.'], 400);
+        }
+        $cadPdfBase64 = base64_encode(file_get_contents($cf['tmp_name']));
+    } else {
+        json_response(['error' => 'Format file 3D/CAD yang didukung: .csv (SketchUp/3ds Max) atau .pdf (Gambar Kerja).'], 400);
+    }
+}
+
 // 2. Ambil referensi master material & upah dari MySQL
 try {
     $materials = db()->query('SELECT * FROM materials ORDER BY name ASC')->fetchAll();
@@ -66,11 +111,21 @@ try {
 } catch (Throwable $ignore) {}
 $systemPrompt = build_estimator_system_prompt($materialNames, $laborRoles, $pastProjects);
 
+$surveyLines = [];
+foreach ($surveyData as $sk => $sv) {
+    if ($sv === '' || $sv === null || $sv === false || $sv === '0') continue;
+    $surveyLines[] = "- {$sk}: " . (is_bool($sv) ? 'YA' : (string)$sv);
+}
+$surveyText = empty($surveyLines) ? '(belum diisi rinci)' : implode("\n", $surveyLines);
+
 $userPrompt = "Jenis pekerjaan pilihan user: {$workType}\n"
-    . "Dimensi / ukuran: " . ($dimensions ?: '(tidak disebut, perkirakan dari gambar/standar)') . "\n"
+    . "Dimensi / ringkasan ukuran: " . ($dimensions ?: '(tidak disebut, gunakan data survei/gambar)') . "\n"
+    . "=== DATA SURVEI / PRA-INPUT MANUAL & CHECKLIST BIAYA SILUMAN ===\n{$surveyText}\n"
+    . ($cadCsvText !== '' ? "=== DATA KOMPONEN 3D (SKETCHUP / 3DS MAX CSV: {$cadFileName}) ===\n{$cadCsvText}\nGunakan dimensi & jumlah komponen CSV di atas sebagai angka eksak!\n" : '')
+    . ($cadPdfBase64 !== null ? "=== LAMPIRAN GAMBAR KERJA PDF: {$cadFileName} ===\nBaca semua angka dimensi & notasi dari PDF yang dilampirkan!\n" : '')
     . "Material yang diminta: " . ($materialsNote ?: '(tentukan yang umum & ekonomis di Indonesia)') . "\n"
     . "Catatan tambahan: " . ($userNotes ?: '-') . "\n"
-    . "Buatkan rincian RAB material, consumables, komposisi tukang, volume acuan (m'/m2/ls), durasi, dan penjelasan teknis dalam JSON sesuai format.";
+    . "Buatkan rincian RAB material, persiapan/alat (sesuai checklist), consumables, komposisi tukang berbasis produktivitas, volume acuan (m'/m2/ls), durasi kalender, penjelasan teknis, dan suggested_exclusions dalam JSON.";
 
 $isDemoMode = false;
 $aiData = null;
@@ -83,6 +138,14 @@ if (GEMINI_API_KEY !== '') {
             'inline_data' => [
                 'mime_type' => $imageMime,
                 'data' => $imageBase64,
+            ]
+        ];
+    }
+    if ($cadPdfBase64 !== null) {
+        $parts[] = [
+            'inline_data' => [
+                'mime_type' => 'application/pdf',
+                'data' => $cadPdfBase64,
             ]
         ];
     }
@@ -256,8 +319,22 @@ $calendarDays = (float) ($aiData['total_calendar_days_estimate'] ?? $maxDays);
 $primaryVol = max(0.01, (float) ($aiData['primary_volume_suggestion'] ?? 1));
 $primaryUnit = trim($aiData['primary_unit_suggestion'] ?? "m'");
 
+
+// Potong 1 kredit AI untuk akun non-admin setelah analisis berhasil
+$remainingCredits = null;
+if (!$isAdmin) {
+    try {
+        db()->prepare('UPDATE users SET ai_credits = GREATEST(0, ai_credits - 1) WHERE id = ?')->execute([$meId]);
+        $cStmt2 = db()->prepare('SELECT ai_credits FROM users WHERE id = ? LIMIT 1');
+        $cStmt2->execute([$meId]);
+        $remainingCredits = (int) $cStmt2->fetchColumn();
+        db()->prepare('INSERT INTO credit_logs (user_id, delta, balance_after, reason) VALUES (?, -1, ?, ?)')->execute([$meId, $remainingCredits, 'Analisis AI: ' . ($aiData['project_title_suggestion'] ?? 'Proyek')]);
+    } catch (Throwable $ignore) {}
+}
+
 json_response([
     'demo_mode' => $isDemoMode,
+    'remaining_credits' => $remainingCredits,
     'image_url' => $imageUrl,
     'work_type' => $aiData['work_type'] ?? $workType,
     'project_title_suggestion' => $aiData['project_title_suggestion'] ?? 'Estimasi Proyek Baru',
@@ -269,7 +346,9 @@ json_response([
     'labor_plan' => $laborPlan,
     'total_calendar_days_estimate' => $calendarDays,
     'technical_explanation' => $aiData['technical_explanation'] ?? '',
+    'survey_json' => $surveyRaw,
     'field_warnings' => $aiData['field_warnings'] ?? [],
+    'suggested_exclusions' => $aiData['suggested_exclusions'] ?? [],
     'missing_info_questions' => $aiData['missing_info_questions'] ?? [],
     'totals' => [
         'material' => $totalMaterial,

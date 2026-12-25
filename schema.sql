@@ -39,6 +39,11 @@ CREATE TABLE IF NOT EXISTS projects (
   primary_unit VARCHAR(20) DEFAULT 'm''',
   contractor_rate DECIMAL(14,2) DEFAULT NULL,
   labor_pricing_mode ENUM('harian','borongan_tenaga','borongan_plus') DEFAULT 'harian',
+  survey_json TEXT DEFAULT NULL,
+  contingency_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  ppn_percent DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+  payment_terms VARCHAR(255) DEFAULT 'DP 30% • Progres 40% • Pelunasan 30%',
+  exclusions TEXT DEFAULT NULL,
   status ENUM('draft','disetujui','berjalan','selesai') DEFAULT 'draft',
   locked_at DATETIME DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -137,5 +142,6 @@ CREATE TABLE IF NOT EXISTS users (
   role ENUM('admin','user') NOT NULL DEFAULT 'admin',
   password_hash VARCHAR(255) NOT NULL,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
+  telegram_id BIGINT DEFAULT NULL UNIQUE,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

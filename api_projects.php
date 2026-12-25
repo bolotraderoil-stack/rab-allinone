@@ -2,6 +2,9 @@
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
 require_login_api();
+$me = current_user();
+$meId = (int)($me['id'] ?? 0);
+$isAdmin = (($me['role'] ?? '') === 'admin');
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? ($_POST['action'] ?? 'list');
@@ -10,7 +13,7 @@ try {
     $pdo = db();
 
     if ($method === 'GET' && $action === 'list') {
-        $rows = $pdo->query("
+        $lStmt = $pdo->prepare("
             SELECT p.*,
               (SELECT COALESCE(SUM(pi.subtotal_estimate),0) FROM project_items pi WHERE pi.project_id = p.id) AS material_total,
               (SELECT COALESCE(SUM(pl.subtotal_estimate),0) FROM project_labor pl WHERE pl.project_id = p.id) AS labor_total,
@@ -19,15 +22,18 @@ try {
               (SELECT COUNT(*) FROM project_items pi WHERE pi.project_id = p.id AND pi.in_shopping_list = 1) AS shop_items_total,
               (SELECT COUNT(*) FROM project_items pi WHERE pi.project_id = p.id AND pi.in_shopping_list = 1 AND pi.is_purchased = 1) AS shop_items_done
             FROM projects p
+            WHERE (? = 1 OR p.user_id = ?)
             ORDER BY p.id DESC
-        ")->fetchAll();
+        ");
+        $lStmt->execute([$isAdmin ? 1 : 0, $meId]);
+        $rows = $lStmt->fetchAll();
         json_response(['projects' => $rows]);
     }
 
     if ($method === 'GET' && $action === 'detail') {
         $id = (int) ($_GET['id'] ?? 0);
-        $stmt = $pdo->prepare('SELECT * FROM projects WHERE id = ?');
-        $stmt->execute([$id]);
+        $stmt = $pdo->prepare('SELECT * FROM projects WHERE id = ? AND (? = 1 OR user_id = ?)');
+        $stmt->execute([$id, $isAdmin ? 1 : 0, $meId]);
         $project = $stmt->fetch();
         if (!$project) {
             json_response(['error' => 'Proyek tidak ditemukan'], 404);
@@ -62,6 +68,11 @@ try {
             : trim((string)($body['field_warnings'] ?? ''));
         $estDays = (float) ($body['estimated_days'] ?? 0);
         $overhead = (float) ($body['overhead_percent'] ?? 0);
+        $contingency = (float) ($body['contingency_percent'] ?? 0);
+        $ppn = (float) ($body['ppn_percent'] ?? 0);
+        $paymentTerms = trim($body['payment_terms'] ?? 'DP 30% • Progres 40% • Pelunasan 30%');
+        $exclusions = is_array($body['exclusions'] ?? null) ? implode("\n", $body['exclusions']) : trim((string)($body['exclusions'] ?? ''));
+        $surveyJson = is_string($body['survey_json'] ?? null) ? $body['survey_json'] : json_encode($body['survey_json'] ?? [], JSON_UNESCAPED_UNICODE);
         $primaryVol = ($body['primary_volume'] === '' || $body['primary_volume'] === null) ? null : (float) $body['primary_volume'];
         $primaryUnit = trim($body['primary_unit'] ?? "m'");
         $contractorRate = ($body['contractor_rate'] === '' || $body['contractor_rate'] === null) ? null : (float) $body['contractor_rate'];
@@ -71,10 +82,10 @@ try {
 
         $pdo->beginTransaction();
         $stmt = $pdo->prepare("
-            INSERT INTO projects (title, work_type, dimensions_input, user_notes, ai_summary, ai_warnings, estimated_days, overhead_percent, primary_volume, primary_unit, contractor_rate, labor_pricing_mode, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
+            INSERT INTO projects (user_id, title, work_type, dimensions_input, user_notes, ai_summary, ai_warnings, estimated_days, overhead_percent, contingency_percent, ppn_percent, payment_terms, exclusions, survey_json, primary_volume, primary_unit, contractor_rate, labor_pricing_mode, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')
         ");
-        $stmt->execute([$title, $workType, $dimensions, $notes, $aiSummary, $aiWarnings, $estDays, $overhead, $primaryVol, $primaryUnit, $contractorRate, $laborMode]);
+        $stmt->execute([$meId, $title, $workType, $dimensions, $notes, $aiSummary, $aiWarnings, $estDays, $overhead, $contingency, $ppn, $paymentTerms, $exclusions, $surveyJson, $primaryVol, $primaryUnit, $contractorRate, $laborMode]);
         $projectId = (int) $pdo->lastInsertId();
 
         if ($imageUrl !== '') {
@@ -169,8 +180,8 @@ try {
 
     if ($method === 'POST' && ($body['action'] ?? $action) === 'delete') {
         $id = (int) ($body['id'] ?? 0);
-        $stmt = $pdo->prepare('DELETE FROM projects WHERE id = ?');
-        $stmt->execute([$id]);
+        $stmt = $pdo->prepare('DELETE FROM projects WHERE id = ? AND (? = 1 OR user_id = ?)');
+        $stmt->execute([$id, $isAdmin ? 1 : 0, $meId]);
         json_response(['ok' => true]);
     }
 
