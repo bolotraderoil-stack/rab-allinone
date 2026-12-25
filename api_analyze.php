@@ -163,23 +163,50 @@ if (GEMINI_API_KEY !== '') {
         ]
     ];
 
-    $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode(GEMINI_MODEL) . ':generateContent?key=' . rawurlencode(GEMINI_API_KEY);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-        CURLOPT_POSTFIELDS => json_encode($payload),
-        CURLOPT_TIMEOUT => 90,
-    ]);
-    $rawResp = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr = curl_error($ch);
-    curl_close($ch);
+    // Rantai auto-fallback model saat HTTP 503 (high demand) atau 429 (RPM/limit)
+    $modelChain = array_values(array_unique([
+        GEMINI_MODEL,
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.8-flash',
+    ]));
+    $rawResp = false;
+    $httpCode = 0;
+    $curlErr = '';
+    $usedModel = GEMINI_MODEL;
+
+    foreach ($modelChain as $idx => $tryModel) {
+        $usedModel = $tryModel;
+        $url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($tryModel) . ':generateContent?key=' . rawurlencode(GEMINI_API_KEY);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode($payload),
+            CURLOPT_TIMEOUT => 90,
+        ]);
+        $rawResp = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlErr = curl_error($ch);
+        curl_close($ch);
+
+        if ($rawResp !== false && $httpCode >= 200 && $httpCode < 300) {
+            break; // Berhasil!
+        }
+        // Jika bukan error sementara (503/429/500/404 model), langsung berhenti
+        if (!in_array($httpCode, [404, 429, 500, 503], true)) {
+            break;
+        }
+        if ($idx < count($modelChain) - 1) {
+            usleep(600000); // jeda 0.6 detik sebelum coba model berikutnya
+        }
+    }
 
     if ($rawResp === false || $httpCode >= 400) {
         json_response([
-            'error' => 'Gagal memanggil API Gemini (HTTP ' . $httpCode . '): ' . ($curlErr ?: substr((string)$rawResp, 0, 300))
+            'error' => 'Gagal memanggil API Gemini di semua model cadangan (terakhir: ' . $usedModel . ', HTTP ' . $httpCode . '): ' . ($curlErr ?: substr((string)$rawResp, 0, 300))
         ], 502);
     }
 
