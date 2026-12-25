@@ -1,14 +1,23 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-    session_set_cookie_params([
-        'lifetime' => 86400 * 7, // 7 hari
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
+        || (($_SERVER['SERVER_PORT'] ?? '') == '443');
+
+    // Telegram Web (web.telegram.org) membuka Mini App di dalam cross-site iframe.
+    // Chrome/Edge menolak cookie SameSite=Lax di dalam iframe, sehingga wajib SameSite=None + Secure saat HTTPS.
+    $cookieOpts = [
+        'lifetime' => 86400 * 7,
         'path'     => '/',
         'secure'   => $isHttps,
         'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
+        'samesite' => $isHttps ? 'None' : 'Lax',
+    ];
+    if ($isHttps && PHP_VERSION_ID >= 70300) {
+        session_set_cookie_params($cookieOpts);
+    } else {
+        session_set_cookie_params($cookieOpts);
+    }
     session_start();
 }
 

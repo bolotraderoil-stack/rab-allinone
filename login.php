@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $error = 'Username atau password salah.';
         } catch (Throwable $e) {
-            $error = 'Gagal memeriksa akun. Pastikan tabel users (migrate_v3_auth.sql) sudah dibuat.';
+            $error = 'Gagal memeriksa akun. Pastikan tabel users sudah dibuat.';
         }
     }
 }
@@ -42,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Login — RAB Teknik All-in-One</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -97,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       margin-bottom: 14px;
     }
   </style>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
   <div class="box">
@@ -109,6 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
 
     <div id="tgMsg" style="display:none;background:#e0f2fe;color:#075985;border:1px solid #bae6fd;border-radius:8px;padding:9px 11px;font-size:12.5px;margin-bottom:14px;"></div>
+
     <form method="post" autocomplete="on">
       <label for="username">Username</label>
       <input type="text" id="username" name="username" required autofocus placeholder="admin">
@@ -119,23 +120,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <button type="submit">Masuk</button>
     </form>
   </div>
+
 <script>
 (async function() {
   const tg = window.Telegram && window.Telegram.WebApp;
   if (!tg || !tg.initData) return;
+
+  // Anti infinite-loop: jika dalam 10 detik terakhir sudah auto-login lalu mental balik ke login.php, berhenti.
+  const now = Date.now();
+  const lastTry = Number(sessionStorage.getItem('tg_last_try') || 0);
+  const box = document.getElementById('tgMsg');
+  if (lastTry && (now - lastTry) < 10000) {
+    box.style.display = 'block';
+    box.style.background = '#fff8e6';
+    box.style.color = '#855a07';
+    box.style.borderColor = '#f0c36d';
+    box.innerHTML = 'Browser memblokir cookie sesi di dalam iframe Telegram Web. Silakan <strong>buka langsung di tab browser</strong> (<code>https://rab.prastar.duckdns.org</code>) atau izinkan cookie pihak ketiga.';
+    return;
+  }
+
   try {
     tg.ready();
     tg.expand();
-    const box = document.getElementById('tgMsg');
     box.style.display = 'block';
     box.textContent = 'Memverifikasi akun Telegram...';
     const res = await fetch('api_tg_auth.php', {
       method: 'POST',
+      credentials: 'include',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ initData: tg.initData })
     });
     const data = await res.json();
     if (res.ok && data.ok) {
+      sessionStorage.setItem('tg_last_try', String(Date.now()));
       window.location.replace('index.php');
     } else {
       box.style.background = '#fff8e6';
@@ -144,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       box.textContent = data.error || 'Auto-login Telegram gagal. Silakan login manual.';
     }
   } catch (e) {
-    // Biarkan form login manual tetap bisa dipakai
+    box.style.display = 'none';
   }
 })();
 </script>
